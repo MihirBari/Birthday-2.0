@@ -8,16 +8,23 @@ An interactive, romantic 3D birthday web experience built with **React**, **Vite
 
 - **3D Avatar on a Glowing Crescent Moon Pedestal**
   - Procedural stylized 3D character with blinking eyes, pointer-tracking head movement, and tap-to-wave + 3D heart burst animations.
-  - Supports swapping in a real `.glb` 3D model (e.g., from Avaturn, Meshy, or Tripo3D) by placing it in `public/models/` and setting `avatarGlbUrl` in `src/config/birthdayData.js`.
-- **Orbiting 3D Polaroid Memory Stars (Concept A)**
-  - Clickable 3D Polaroid frames orbiting the cosmos that open memory cards with dates and captions.
+  - Supports loading a custom `.glb` model (`Saree_3D_Model_Refined.glb` in `public/models/`) with local Draco & Meshopt decoding, progress indicator on the Welcome Curtain, and celebratory spin/glow reactions.
+- **Orbiting 3D Polaroid Memory Stars & Guided Story Tour (Concept A)**
+  - Clickable 3D Polaroid frames orbiting the cosmos that open memory cards with dates, captions, Prev/Next story navigation, and optional photos (`imageUrl`).
+  - Includes a **Story Tour** mode that smoothly flies the camera from chapter to chapter with auto-play.
+- **Ambient Music-Box & Optional Webhook Notifications**
+  - Soft synthesized music-box melody (or custom `ambientMusicUrl`) plays after entering and crossfades cleanly into the birthday song during **Make a Wish**.
+  - Optional `notificationWebhookUrl` pings you when she makes a birthday wish or claims a coupon.
 - **Interactive 3D Gift Box & Reason/Coupon Orbs (Concept C)**
   - Click the 3D velvet gift box (or **Unbox Gift**) to pop open its hinged lid and release orbiting Reason & Birthday Coupon orbs.
   - Coupons can be claimed and persisted in `localStorage`.
-- **"Make a Wish" 3D Cake & Microphone Candle Blow**
-  - Focuses the camera on a two-tier 3D birthday cake with 5 flickering candles.
-  - Uses the **Web Audio API** (`AnalyserNode`) to detect blowing into the microphone, flickering and extinguishing the candles, plus an accessible **Hold to Blow Candles** fallback button.
-  - Blowing out the candles triggers 3D particle fireworks and floating sky lanterns carrying her typed wish.
+- **"Make a Wish" 3D Cake, Birthday Song & Microphone Candle Blow**
+  - Smoothly transitions the camera and dims ambient light onto a two-tier 3D birthday cake with seeded strawberries, piped rosettes, sprinkles, a custom topper, and 5 flickering candles.
+  - Plays `birthdaySongUrl` automatically when Wish Mode opens and softly pauses/ducks the song while the microphone is listening so speaker audio never triggers the breath sensor.
+  - Uses the **Web Audio API** (`AnalyserNode`) to detect blowing into the microphone, flickering and extinguishing the candles into curling smoke wisps, plus an accessible **Hold to Blow Candles** fallback button.
+  - Blowing out the candles triggers 3D particle fireworks and glowing sky lanterns carrying her typed wish.
+- **Voice Notes & Memory Photos**
+  - Supports `voiceNoteUrl` on **"Open When..."** letters, **Memory Polaroids**, and `avatarVoiceNoteUrl` on the 3D avatar tap, plus optional `imageUrl` photos on the orbiting 3D Polaroids.
 - **Live Birthday Countdown & Teaser Lock**
   - Uses the native `Temporal` API (with a safe `Date` fallback) to count down to midnight on her birthday.
   - Includes a **Lock Teaser / Preview Full Site** toggle so you can test the full experience before her birthday.

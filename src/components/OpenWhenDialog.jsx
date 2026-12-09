@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Heart, MailOpen, X } from 'lucide-react';
+import { VoiceNotePlayer } from './VoiceNotePlayer';
 
 export function OpenWhenDialog({
   isOpen,
@@ -8,6 +9,7 @@ export function OpenWhenDialog({
   openedIds,
   onMarkOpened,
   senderName,
+  onVoiceNotePlay,
 }) {
   const dialogRef = useRef(null);
   const [activeLetter, setActiveLetter] = useState(null);
@@ -131,6 +133,14 @@ export function OpenWhenDialog({
             <p className="letter-eyebrow">{activeLetter.prompt}</p>
             <h2 className="letter-heading">{activeLetter.title}</h2>
             <p className="letter-body">{activeLetter.body}</p>
+            {activeLetter.voiceNoteUrl && (
+              <VoiceNotePlayer
+                src={activeLetter.voiceNoteUrl}
+                label={activeLetter.voiceNoteLabel || 'Voice Note'}
+                variant="paper"
+                onPlayStart={onVoiceNotePlay}
+              />
+            )}
             <footer className="letter-footer">
               <Heart size={15} aria-hidden="true" />
               <span>

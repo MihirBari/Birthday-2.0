@@ -1,11 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { Check, Gift, Sparkles, Ticket, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Gift, Sparkles, Ticket, X } from 'lucide-react';
+import { VoiceNotePlayer } from './VoiceNotePlayer';
 
 export function DetailDialog({
   selection,
   onClose,
   redeemedCoupons,
   onRedeemCoupon,
+  onVoiceNotePlay,
+  memoryIndex = -1,
+  memoryCount = 0,
+  onPrevMemory,
+  onNextMemory,
 }) {
   const dialogRef = useRef(null);
 
@@ -48,6 +54,17 @@ export function DetailDialog({
   const isCoupon = !isMemory && item?.kind === 'coupon';
   const isRedeemed = item && redeemedCoupons.includes(item.id);
 
+  // Keyboard arrow navigation between memory Polaroids
+  useEffect(() => {
+    if (!isMemory || memoryCount <= 1) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'ArrowLeft') onPrevMemory?.();
+      else if (e.key === 'ArrowRight') onNextMemory?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMemory, memoryCount, onPrevMemory, onNextMemory]);
+
   return (
     <dialog
       ref={dialogRef}
@@ -87,14 +104,51 @@ export function DetailDialog({
               <div
                 className="memory-polaroid-art"
                 style={{ '--card-accent': item.accent || '#f472b6' }}
-                aria-hidden="true"
+                aria-hidden={!item.imageUrl}
               >
-                <span>{item.emoji}</span>
+                {item.imageUrl ? (
+                  <img src={item.imageUrl} alt={item.title} className="memory-polaroid-img" />
+                ) : (
+                  <span>{item.emoji}</span>
+                )}
               </div>
               <h1 id="detail-dialog-heading" className="dialog-title">
                 {item.title}
               </h1>
               <p className="detail-copy">{item.caption}</p>
+              {item.voiceNoteUrl && (
+                <VoiceNotePlayer
+                  src={item.voiceNoteUrl}
+                  label={item.voiceNoteLabel || 'Memory Voice Note'}
+                  onPlayStart={onVoiceNotePlay}
+                />
+              )}
+
+              {memoryCount > 1 && (
+                <div className="memory-nav-row">
+                  <button
+                    type="button"
+                    className="glass-btn glass-btn--subtle memory-nav-btn"
+                    onClick={onPrevMemory}
+                    aria-label="Previous memory"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                    <span>Prev</span>
+                  </button>
+                  <span className="memory-nav-counter">
+                    {memoryIndex + 1} / {memoryCount}
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn glass-btn--subtle memory-nav-btn"
+                    onClick={onNextMemory}
+                    aria-label="Next memory"
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="capsule-card-view">

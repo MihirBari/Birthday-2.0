@@ -1,9 +1,10 @@
-import { Flame, Mic, MicOff, RotateCcw, Sparkles, Wind, X } from 'lucide-react';
+import { CakeSlice, Check, Download, Flame, Mic, MicOff, RotateCcw, Sparkles, Wind, X } from 'lucide-react';
 
 export function WishOverlay({
   wishText,
   onWishTextChange,
   candlesLit,
+  isCakeSliced,
   isListening,
   blowLevel,
   blowProgress,
@@ -12,6 +13,8 @@ export function WishOverlay({
   onStopMic,
   onManualHoldStart,
   onManualHoldEnd,
+  onSliceCake,
+  onSaveKeepsake,
   onRelight,
   onClose,
 }) {
@@ -19,8 +22,12 @@ export function WishOverlay({
     <section className="wish-hud" aria-label="Make a birthday wish">
       <div className="wish-hud__header">
         <div className="wish-hud__title-wrap">
-          <Flame size={18} className="wish-icon" aria-hidden="true" />
-          <h2>{candlesLit ? 'Make a Birthday Wish' : 'Your Wish Is Rising Into the Stars'}</h2>
+          <span className="wish-badge-icon" aria-hidden="true">
+            <Flame size={15} />
+          </span>
+          <div>
+            <h2>{candlesLit ? 'Make a Birthday Wish' : 'Your Wish Is Among the Stars'}</h2>
+          </div>
         </div>
         <button
           type="button"
@@ -28,13 +35,14 @@ export function WishOverlay({
           onClick={onClose}
           aria-label="Return to universe view"
         >
-          <X size={18} aria-hidden="true" />
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
 
       {candlesLit ? (
         <div className="wish-hud__body">
-          <div className="wish-input-row">
+          <div className="wish-input-wrap">
+            <Sparkles size={15} className="wish-input-icon" aria-hidden="true" />
             <label htmlFor="birthday-wish-input" className="visually-hidden">
               Type your birthday wish
             </label>
@@ -44,29 +52,37 @@ export function WishOverlay({
               className="wish-input"
               value={wishText}
               onChange={(e) => onWishTextChange(e.target.value)}
-              placeholder="Whisper or type your secret wish for this year..."
+              placeholder="Type your secret wish for this year..."
               maxLength={120}
             />
           </div>
 
           <div className="blow-meter-block">
             <div className="blow-meter-labels">
-              <span>
+              <span className={isListening ? 'is-listening-text' : ''}>
                 {isListening
-                  ? 'Blow gently toward your microphone...'
-                  : 'Enable mic to blow out the candles—or hold the button!'}
+                  ? 'Listening — blow gently toward your mic...'
+                  : 'Blow into your mic or hold the button to blow candles'}
               </span>
-              <span>{blowProgress}%</span>
+              <strong className="blow-meter-pct">{blowProgress}%</strong>
             </div>
-            <div className="blow-progress-track" role="progressbar" aria-valuenow={blowProgress} aria-valuemin={0} aria-valuemax={100}>
+
+            <div
+              className={`blow-progress-track ${blowLevel > 15 ? 'is-active' : ''}`}
+              role="progressbar"
+              aria-valuenow={blowProgress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
               <div
                 className="blow-progress-fill"
                 style={{ width: `${blowProgress}%` }}
               />
             </div>
+
             {isListening && (
               <div className="mic-wave-row" aria-hidden="true">
-                <Wind size={14} />
+                <Wind size={13} />
                 <div className="mic-wave-bar">
                   <div className="mic-wave-fill" style={{ width: `${blowLevel}%` }} />
                 </div>
@@ -78,7 +94,7 @@ export function WishOverlay({
           <div className="wish-actions">
             <button
               type="button"
-              className="glass-btn glass-btn--primary"
+              className={`glass-btn ${isListening ? 'glass-btn--subtle' : 'glass-btn--primary'}`}
               onClick={isListening ? onStopMic : onStartMic}
             >
               {isListening ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
@@ -114,13 +130,26 @@ export function WishOverlay({
                 : 'Your silent wish is floating among the sky lanterns tonight.'}
             </span>
           </p>
-          <div className="wish-actions">
+          <div className="wish-celebrate-actions">
+            <button
+              type="button"
+              className={`glass-btn ${isCakeSliced ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
+              onClick={onSliceCake}
+              aria-pressed={isCakeSliced}
+            >
+              {isCakeSliced ? <Check size={15} aria-hidden="true" /> : <CakeSlice size={15} aria-hidden="true" />}
+              <span>{isCakeSliced ? 'Slice Served ♥' : 'Cut a Slice'}</span>
+            </button>
+            <button type="button" className="glass-btn glass-btn--subtle" onClick={onSaveKeepsake}>
+              <Download size={15} aria-hidden="true" />
+              <span>Save Keepsake</span>
+            </button>
             <button type="button" className="glass-btn glass-btn--subtle" onClick={onRelight}>
               <RotateCcw size={15} aria-hidden="true" />
-              <span>Relight Candles</span>
+              <span>Relight</span>
             </button>
             <button type="button" className="glass-btn glass-btn--primary" onClick={onClose}>
-              <span>Back to Universe</span>
+              <span>Universe</span>
             </button>
           </div>
         </div>

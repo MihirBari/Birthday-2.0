@@ -1,26 +1,41 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createAvatarRig } from '../three/createAvatar';
 import {
   createBirthdayCake,
   createCelebrationFX,
   createGiftBoxAndCapsules,
   createMemoryOrbit,
+  createNebulaBackdrop,
   createStarfield,
 } from '../three/createUniverseProps';
+
+const UNIVERSE_CAMERA_POS = new THREE.Vector3(0, 2.35, 6.8);
+const UNIVERSE_TARGET_POS = new THREE.Vector3(0, 1.05, 0);
+const WISH_CAMERA_POS = new THREE.Vector3(0, 1.68, 5.15);
+const WISH_TARGET_POS = new THREE.Vector3(0, 0.28, 2.15);
 
 export function UniverseCanvas({
   config,
   isGiftOpen,
   isWishMode,
   candlesLit,
+  isCakeSliced,
+  storyIndex = -1,
   blowLevel,
   fireworksNonce,
+  wishText,
   onSelectMemory,
   onSelectCapsule,
   onToggleGift,
   onAvatarTap,
+  onModelProgress,
 }) {
   const mountRef = useRef(null);
 
@@ -29,32 +44,44 @@ export function UniverseCanvas({
     isGiftOpen,
     isWishMode,
     candlesLit,
+    isCakeSliced,
+    storyIndex,
     blowLevel,
+    wishText,
     onSelectMemory,
     onSelectCapsule,
     onToggleGift,
     onAvatarTap,
+    onModelProgress,
   });
   useEffect(() => {
     stateRef.current = {
       isGiftOpen,
       isWishMode,
       candlesLit,
+      isCakeSliced,
+      storyIndex,
       blowLevel,
+      wishText,
       onSelectMemory,
       onSelectCapsule,
       onToggleGift,
       onAvatarTap,
+      onModelProgress,
     };
   }, [
     isGiftOpen,
     isWishMode,
     candlesLit,
+    isCakeSliced,
+    storyIndex,
     blowLevel,
+    wishText,
     onSelectMemory,
     onSelectCapsule,
     onToggleGift,
     onAvatarTap,
+    onModelProgress,
   ]);
 
   const sceneApiRef = useRef(null);
@@ -63,58 +90,95 @@ export function UniverseCanvas({
     const container = mountRef.current;
     if (!container) return undefined;
 
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#090717', 0.032);
+    scene.background = new THREE.Color('#090717');
+    scene.fog = new THREE.FogExp2('#090717', 0.024);
 
-    const camera = new THREE.PerspectiveCamera(
-      48,
-      container.clientWidth / container.clientHeight,
-      0.1,
-      100
-    );
-    camera.position.set(0, 2.35, 6.8);
+    const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 120);
+    camera.position.copy(UNIVERSE_CAMERA_POS);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 0.98;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+
+    // PMREM Environment reflections for glossy frosting, crystal orbs, and gold trim
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = 0.28;
+
+    // Post-processing pipeline with selective bloom for flames, stars & lanterns
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(width, height),
+      0.22,
+      0.35,
+      0.96
+    );
+    const outputPass = new OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
-    controls.minDistance = 3.2;
+    controls.minDistance = 3.1;
     controls.maxDistance = 11.5;
     controls.maxPolarAngle = Math.PI * 0.58;
     controls.minPolarAngle = Math.PI * 0.22;
-    controls.target.set(0, 1.05, 0);
+    controls.target.copy(UNIVERSE_TARGET_POS);
 
-    // Romantic multi-point lighting
-    const ambient = new THREE.AmbientLight('#c4b5fd', 0.85);
+    // Romantic multi-point lighting with soft shadows
+    const ambient = new THREE.AmbientLight('#c4b5fd', 0.58);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight('#fff1e6', 1.8);
-    keyLight.position.set(3.5, 6, 4.5);
+    const keyLight = new THREE.DirectionalLight('#fff1e6', 1.28);
+    keyLight.position.set(3.6, 6.4, 4.6);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 18;
+    keyLight.shadow.camera.left = -4.2;
+    keyLight.shadow.camera.right = 4.2;
+    keyLight.shadow.camera.top = 4.2;
+    keyLight.shadow.camera.bottom = -4.2;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
     const rimLight = new THREE.PointLight('#f472b6', 2.4, 16);
     rimLight.position.set(-3.5, 3, -2.5);
     scene.add(rimLight);
 
-    const goldLight = new THREE.PointLight('#fbbf24', 1.7, 14);
+    const goldLight = new THREE.PointLight('#fbbf24', 1.65, 14);
     goldLight.position.set(3, 1.8, 2.5);
     scene.add(goldLight);
 
     // Build 3D objects
+    const nebula = createNebulaBackdrop();
     const starfield = createStarfield();
-    const avatar = createAvatarRig(config);
+    const avatar = createAvatarRig(config, (pct) => {
+      stateRef.current.onModelProgress?.(pct);
+    });
     const memories = createMemoryOrbit(config.memories);
     const giftSystem = createGiftBoxAndCapsules(config.giftCapsules);
-    const cake = createBirthdayCake();
+    const cake = createBirthdayCake(config.herName);
     const fx = createCelebrationFX();
 
+    scene.add(nebula.group);
     scene.add(starfield.group);
     scene.add(avatar.group);
     scene.add(memories.group);
@@ -129,6 +193,16 @@ export function UniverseCanvas({
     const raycaster = new THREE.Raycaster();
     let pointerDownPos = { x: 0, y: 0 };
     let hoveredType = null;
+
+    // Smooth camera transition state (yields immediately if user starts orbiting)
+    let cameraGoalPos = UNIVERSE_CAMERA_POS.clone();
+    let targetGoalPos = UNIVERSE_TARGET_POS.clone();
+    let isCameraLerping = false;
+
+    const cancelCameraLerp = () => {
+      isCameraLerping = false;
+    };
+    controls.addEventListener('start', cancelCameraLerp);
 
     const isTreeVisible = (obj) => {
       let cur = obj;
@@ -166,6 +240,8 @@ export function UniverseCanvas({
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
 
+    let avatarTapCount = 0;
+
     // Defer modal triggers past the current pointerup/click cycle so closedby="any" never immediately dismisses the dialog
     const handlePointerUp = (e) => {
       const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
@@ -182,7 +258,12 @@ export function UniverseCanvas({
       } else if (interactiveType === 'giftbox') {
         stateRef.current.onToggleGift?.();
       } else if (interactiveType === 'avatar') {
-        avatar.triggerWave();
+        avatarTapCount += 1;
+        if (avatarTapCount % 2 === 0) {
+          avatar.triggerTwirl?.();
+        } else {
+          avatar.triggerWave();
+        }
         fx.spawnHearts();
         stateRef.current.onAvatarTap?.();
       }
@@ -199,9 +280,13 @@ export function UniverseCanvas({
 
     const handleResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
     };
     window.addEventListener('resize', handleResize);
 
@@ -210,6 +295,7 @@ export function UniverseCanvas({
     let elapsed = 0;
     let rafId = 0;
     let wasWishMode = false;
+    let prevStoryIndex = -1;
 
     const animate = (now) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
@@ -218,32 +304,73 @@ export function UniverseCanvas({
 
       const s = stateRef.current;
 
-      // Smoothly transition camera target when switching into Make a Wish mode
+      // Smoothly transition camera & ambient candlelight when switching into Make a Wish or Story Tour mode
       if (s.isWishMode !== wasWishMode) {
         wasWishMode = s.isWishMode;
-        if (s.isWishMode) {
-          controls.target.set(0, 0.5, 1.9);
-          camera.position.set(0, 1.55, 5.1);
+        cameraGoalPos = (s.isWishMode ? WISH_CAMERA_POS : UNIVERSE_CAMERA_POS).clone();
+        targetGoalPos = (s.isWishMode ? WISH_TARGET_POS : UNIVERSE_TARGET_POS).clone();
+        isCameraLerping = true;
+      } else if (!s.isWishMode && s.storyIndex !== prevStoryIndex) {
+        prevStoryIndex = s.storyIndex;
+        if (s.storyIndex >= 0) {
+          const itemPos = memories.getItemPosition?.(s.storyIndex);
+          if (itemPos) {
+            const outward = new THREE.Vector3(itemPos.x, 0, itemPos.z);
+            const dist = outward.length() || 1;
+            outward.normalize();
+            targetGoalPos = itemPos.clone().add(new THREE.Vector3(0, -0.18, 0));
+            cameraGoalPos = outward.multiplyScalar(dist + 2.3);
+            cameraGoalPos.y = itemPos.y + 0.14;
+            isCameraLerping = true;
+          }
         } else {
-          controls.target.set(0, 1.05, 0);
-          camera.position.set(0, 2.35, 6.8);
+          cameraGoalPos = UNIVERSE_CAMERA_POS.clone();
+          targetGoalPos = UNIVERSE_TARGET_POS.clone();
+          isCameraLerping = true;
         }
       }
+
+      if (isCameraLerping) {
+        const lerpAlpha = 1 - Math.exp(-dt * 4.5);
+        camera.position.lerp(cameraGoalPos, lerpAlpha);
+        controls.target.lerp(targetGoalPos, lerpAlpha);
+        if (
+          camera.position.distanceTo(cameraGoalPos) < 0.015 &&
+          controls.target.distanceTo(targetGoalPos) < 0.015
+        ) {
+          camera.position.copy(cameraGoalPos);
+          controls.target.copy(targetGoalPos);
+          isCameraLerping = false;
+        }
+      }
+
+      // Gently dim ambient & env light in Wish Mode so the candle flames glow warmly on the cake
+      const ambientTarget = s.isWishMode ? 0.26 : 0.58;
+      const envTarget = s.isWishMode ? 0.2 : 0.28;
+      ambient.intensity = THREE.MathUtils.lerp(ambient.intensity, ambientTarget, dt * 3.5);
+      scene.environmentIntensity = THREE.MathUtils.lerp(
+        scene.environmentIntensity,
+        envTarget,
+        dt * 3.5
+      );
 
       giftSystem.setOpen(s.isGiftOpen);
       cake.setVisible(s.isWishMode);
       cake.setLit(s.candlesLit);
+      cake.setSliced?.(Boolean(s.isCakeSliced));
 
-      const pauseOrbit = hoveredType === 'memory' || hoveredType === 'capsule';
-      starfield.update(dt);
+      const pauseOrbit =
+        hoveredType === 'memory' || hoveredType === 'capsule' || s.storyIndex >= 0;
+      nebula.update(dt, elapsed);
+      starfield.update(dt, elapsed);
       avatar.update(dt, elapsed, pointerNdc);
-      memories.update(dt, elapsed, camera.position, pauseOrbit);
+      memories.update(dt, elapsed, camera.position, pauseOrbit, s.isWishMode);
       giftSystem.update(dt, elapsed, pauseOrbit);
       cake.update(dt, elapsed, s.blowLevel);
       fx.update(dt, elapsed);
 
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
       rafId = requestAnimationFrame(animate);
     };
 
@@ -252,11 +379,15 @@ export function UniverseCanvas({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      controls.removeEventListener('start', cancelCameraLerp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
       controls.dispose();
+      composer.dispose();
+      envRenderTarget.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -266,10 +397,16 @@ export function UniverseCanvas({
 
   useEffect(() => {
     if (fireworksNonce > 0 && sceneApiRef.current) {
-      sceneApiRef.current.fx.spawnFireworks();
-      sceneApiRef.current.avatar.triggerWave();
+      sceneApiRef.current.fx.spawnFireworks(stateRef.current.wishText);
+      sceneApiRef.current.avatar.triggerCelebrate?.();
     }
   }, [fireworksNonce]);
+
+  useEffect(() => {
+    if (isCakeSliced && sceneApiRef.current) {
+      sceneApiRef.current.fx.spawnCakeSparklers?.();
+    }
+  }, [isCakeSliced]);
 
   return (
     <div
@@ -279,3 +416,5 @@ export function UniverseCanvas({
     />
   );
 }
+
+export default UniverseCanvas;
