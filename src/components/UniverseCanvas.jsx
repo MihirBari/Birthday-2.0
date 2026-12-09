@@ -128,6 +128,16 @@ export function UniverseCanvas({
     const pointerNdc = new THREE.Vector2(0, 0);
     const raycaster = new THREE.Raycaster();
     let pointerDownPos = { x: 0, y: 0 };
+    let hoveredType = null;
+
+    const isTreeVisible = (obj) => {
+      let cur = obj;
+      while (cur) {
+        if (!cur.visible) return false;
+        cur = cur.parent;
+      }
+      return true;
+    };
 
     const getInteractiveHit = (clientX, clientY) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -137,7 +147,9 @@ export function UniverseCanvas({
       );
       raycaster.setFromCamera(ndc, camera);
       const hits = raycaster.intersectObjects(scene.children, true);
-      return hits.find((h) => h.object?.visible && h.object?.userData?.interactiveType) || null;
+      return (
+        hits.find((h) => h.object?.userData?.interactiveType && isTreeVisible(h.object)) || null
+      );
     };
 
     const handlePointerMove = (e) => {
@@ -146,6 +158,7 @@ export function UniverseCanvas({
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       const hit = getInteractiveHit(e.clientX, e.clientY);
+      hoveredType = hit?.object?.userData?.interactiveType || null;
       renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
     };
 
@@ -153,18 +166,19 @@ export function UniverseCanvas({
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
 
+    // Defer modal triggers past the current pointerup/click cycle so closedby="any" never immediately dismisses the dialog
     const handlePointerUp = (e) => {
       const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (moved > 8) return; // Ignore orbit drags
+      if (moved > 14) return; // Ignore orbit drags
 
       const hit = getInteractiveHit(e.clientX, e.clientY);
       if (!hit) return;
 
       const { interactiveType, payload } = hit.object.userData;
       if (interactiveType === 'memory') {
-        stateRef.current.onSelectMemory?.(payload);
+        setTimeout(() => stateRef.current.onSelectMemory?.(payload), 0);
       } else if (interactiveType === 'capsule') {
-        stateRef.current.onSelectCapsule?.(payload);
+        setTimeout(() => stateRef.current.onSelectCapsule?.(payload), 0);
       } else if (interactiveType === 'giftbox') {
         stateRef.current.onToggleGift?.();
       } else if (interactiveType === 'avatar') {
@@ -174,9 +188,14 @@ export function UniverseCanvas({
       }
     };
 
+    const handlePointerLeave = () => {
+      hoveredType = null;
+    };
+
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
 
     const handleResize = () => {
       if (!container) return;
@@ -215,10 +234,11 @@ export function UniverseCanvas({
       cake.setVisible(s.isWishMode);
       cake.setLit(s.candlesLit);
 
+      const pauseOrbit = hoveredType === 'memory' || hoveredType === 'capsule';
       starfield.update(dt);
       avatar.update(dt, elapsed, pointerNdc);
-      memories.update(elapsed, camera.position);
-      giftSystem.update(dt, elapsed);
+      memories.update(dt, elapsed, camera.position, pauseOrbit);
+      giftSystem.update(dt, elapsed, pauseOrbit);
       cake.update(dt, elapsed, s.blowLevel);
       fx.update(dt, elapsed);
 
@@ -235,6 +255,7 @@ export function UniverseCanvas({
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

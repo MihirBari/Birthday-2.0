@@ -155,17 +155,31 @@ export function createMemoryOrbit(memories) {
     );
     halo.scale.set(1.2, 1.2, 1);
     halo.position.z = -0.05;
+    halo.userData = { interactiveType: 'memory', payload: memory };
     holder.add(halo);
+
+    // Generous invisible hit target so moving Polaroids are effortless to tap/click
+    const hitPlane = new THREE.Mesh(
+      new THREE.BoxGeometry(0.98, 1.12, 0.28),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitPlane.userData = { interactiveType: 'memory', payload: memory };
+    holder.add(hitPlane);
 
     group.add(holder);
     items.push({ holder, starMesh, angle, radius, yBase, idx });
   });
 
+  let orbitTime = 0;
+
   return {
     group,
-    update(elapsed, cameraPos) {
+    update(dt, elapsed, cameraPos, pauseOrbit = false) {
+      if (!pauseOrbit) {
+        orbitTime += dt;
+      }
       for (const item of items) {
-        const a = item.angle + elapsed * 0.14;
+        const a = item.angle + orbitTime * 0.14;
         item.holder.position.set(
           Math.cos(a) * item.radius,
           item.yBase + Math.sin(elapsed * 1.4 + item.idx) * 0.14,
@@ -275,10 +289,20 @@ export function createGiftBoxAndCapsules(capsules) {
       })
     );
     sprite.scale.set(0.95, 0.95, 1);
+    sprite.userData = { interactiveType: 'capsule', payload: cap };
     holder.add(sprite);
+
+    // Generous invisible hit sphere for easy clicking/tapping on orbiting orbs
+    const hitSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 12, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitSphere.userData = { interactiveType: 'capsule', payload: cap };
+    holder.add(hitSphere);
 
     holder.position.copy(boxRoot.position).add(new THREE.Vector3(0, 0.4, 0));
     holder.scale.setScalar(0.001);
+    holder.visible = false;
     orbsGroup.add(holder);
 
     orbItems.push({
@@ -294,15 +318,19 @@ export function createGiftBoxAndCapsules(capsules) {
 
   let isOpen = false;
   let openProgress = 0;
+  let orbitTime = 0;
 
   return {
     group,
     setOpen(open) {
       isOpen = open;
     },
-    update(dt, elapsed) {
+    update(dt, elapsed, pauseOrbit = false) {
       const target = isOpen ? 1 : 0;
       openProgress = THREE.MathUtils.lerp(openProgress, target, dt * 4);
+      if (!pauseOrbit) {
+        orbitTime += dt;
+      }
 
       lidPivot.rotation.x = -openProgress * 1.95;
       boxRoot.position.y = 0.15 + Math.sin(elapsed * 2) * 0.03;
@@ -312,7 +340,7 @@ export function createGiftBoxAndCapsules(capsules) {
         orb.holder.scale.setScalar(scale);
         orb.holder.visible = openProgress > 0.02;
 
-        const a = orb.angle - elapsed * 0.22;
+        const a = orb.angle - orbitTime * 0.2;
         const targetPos = new THREE.Vector3(
           Math.cos(a) * orb.radius,
           orb.yBase + Math.sin(elapsed * 1.8 + orb.idx) * 0.16,
