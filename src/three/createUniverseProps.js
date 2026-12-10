@@ -302,10 +302,36 @@ export function createNebulaBackdrop() {
   };
 }
 
+function createZodiacBadgeTexture(zodiac) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 112;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 384, 112);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(253, 224, 71, 0.75)';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
+  ctx.font = '600 28px "Cormorant Garamond", Georgia, serif';
+  const signLabel = `${zodiac?.symbol || '♑'}  ${(zodiac?.sign || 'Capricorn').toUpperCase()}`;
+  ctx.fillText(signLabel, 192, 46);
+
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = 'rgba(249, 168, 212, 0.8)';
+  ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Tap stars for her constellation', 192, 82);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
- * Concept A: Deep cosmic starfield & swirling rose-gold nebula dust.
+ * Concept A: Deep cosmic starfield, shooting stars, Heart backdrop, and clickable Capricorn constellation.
  */
-export function createStarfield() {
+export function createStarfield(zodiacConfig) {
   const group = new THREE.Group();
   const glowTex = createGlowTexture('#fff5fb', 'rgba(255, 180, 220, 0)');
 
@@ -350,17 +376,17 @@ export function createStarfield() {
   const stars = new THREE.Points(geo, mat);
   group.add(stars);
 
-  // Subtle glowing heart constellation in the deep backdrop
+  // Subtle glowing heart constellation high in the deep backdrop
   const constellationPts = [
-    new THREE.Vector3(0, 3.3, -11.5),
-    new THREE.Vector3(-1.35, 4.35, -11.5),
-    new THREE.Vector3(-1.9, 5.45, -11.5),
-    new THREE.Vector3(-1.15, 6.25, -11.5),
-    new THREE.Vector3(0, 5.45, -11.5),
-    new THREE.Vector3(1.15, 6.25, -11.5),
-    new THREE.Vector3(1.9, 5.45, -11.5),
-    new THREE.Vector3(1.35, 4.35, -11.5),
-    new THREE.Vector3(0, 3.3, -11.5),
+    new THREE.Vector3(0, 5.2, -12.4),
+    new THREE.Vector3(-1.05, 6.0, -12.4),
+    new THREE.Vector3(-1.45, 6.85, -12.4),
+    new THREE.Vector3(-0.88, 7.45, -12.4),
+    new THREE.Vector3(0, 6.85, -12.4),
+    new THREE.Vector3(0.88, 7.45, -12.4),
+    new THREE.Vector3(1.45, 6.85, -12.4),
+    new THREE.Vector3(1.05, 6.0, -12.4),
+    new THREE.Vector3(0, 5.2, -12.4),
   ];
   const constellationGeo = new THREE.BufferGeometry().setFromPoints(constellationPts);
   const constellationLine = new THREE.Line(
@@ -372,16 +398,112 @@ export function createStarfield() {
   const constellationNodes = new THREE.Points(
     new THREE.BufferGeometry().setFromPoints(constellationPts.slice(0, -1)),
     new THREE.PointsMaterial({
-      size: 0.36,
+      size: 0.34,
       map: glowTex,
       color: '#fde68a',
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
   );
   group.add(constellationNodes);
+
+  // --- Capricorn (Jan 18) Sun Sign Constellation directly behind her ---
+  // Signature Capricornus sea-goat "arrowhead / boat" star pattern:
+  // Algedi (horn tip) -> Dabih -> Rho -> Psi -> Omega (belly) -> Zeta -> Epsilon -> Deneb Algedi (tail) -> Nashira -> Theta -> Iota -> Dabih
+  const capGroup = new THREE.Group();
+  const zBack = -10.2;
+  const capStars = {
+    algedi: new THREE.Vector3(-2.65, 4.15, zBack),
+    dabih: new THREE.Vector3(-2.25, 3.65, zBack),
+    beta2: new THREE.Vector3(-2.85, 3.35, zBack),
+    psi: new THREE.Vector3(-1.55, 2.55, zBack),
+    omega: new THREE.Vector3(-0.75, 2.05, zBack),
+    zeta: new THREE.Vector3(0.45, 2.15, zBack),
+    epsilon: new THREE.Vector3(1.35, 2.6, zBack),
+    deneb: new THREE.Vector3(2.45, 3.72, zBack), // Deneb Algedi (brightest tail star)
+    nashira: new THREE.Vector3(1.92, 3.45, zBack),
+    iota: new THREE.Vector3(0.85, 3.25, zBack),
+    theta: new THREE.Vector3(-0.35, 3.35, zBack),
+  };
+
+  const capLinePoints = [
+    capStars.algedi,
+    capStars.dabih,
+    capStars.beta2,
+    capStars.dabih,
+    capStars.psi,
+    capStars.omega,
+    capStars.zeta,
+    capStars.epsilon,
+    capStars.deneb,
+    capStars.nashira,
+    capStars.iota,
+    capStars.theta,
+    capStars.dabih,
+  ];
+  const capLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(capLinePoints),
+    new THREE.LineBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.42 })
+  );
+  capGroup.add(capLine);
+
+  const capNodeMat = new THREE.PointsMaterial({
+    size: 0.56,
+    map: glowTex,
+    color: '#fef08a',
+    transparent: true,
+    opacity: 0.96,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const capNodes = new THREE.Points(
+    new THREE.BufferGeometry().setFromPoints(Object.values(capStars)),
+    capNodeMat
+  );
+  capGroup.add(capNodes);
+
+  // Extra bright glow on Deneb Algedi & Algedi
+  [capStars.algedi, capStars.dabih, capStars.deneb].forEach((pos) => {
+    const starGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: '#f9a8d4',
+        transparent: true,
+        opacity: 0.7,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    starGlow.position.copy(pos);
+    starGlow.scale.set(0.95, 0.95, 1);
+    capGroup.add(starGlow);
+  });
+
+  // Subtle celestial Capricorn label under the constellation
+  const capBadgeTex = createZodiacBadgeTexture(zodiacConfig);
+  const capBadge = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: capBadgeTex,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    })
+  );
+  capBadge.position.set(0.05, 1.38, zBack);
+  capBadge.scale.set(3.2, 0.92, 1);
+  capGroup.add(capBadge);
+
+  // Invisible hit plane across Capricorn constellation so tapping any star opens her Capricorn card
+  const capHitPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.2, 3.4),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  capHitPlane.position.set(-0.1, 2.95, zBack + 0.1);
+  capHitPlane.userData = { interactiveType: 'zodiac', payload: zodiacConfig };
+  capGroup.add(capHitPlane);
+
+  group.add(capGroup);
 
   // Periodic shooting stars streaking across the sky
   const shootingStars = [];
@@ -434,6 +556,8 @@ export function createStarfield() {
       stars.rotation.y += dt * 0.018;
       mat.opacity = 0.82 + Math.sin(elapsed * 1.3) * 0.1;
       constellationLine.material.opacity = 0.16 + Math.sin(elapsed * 0.9) * 0.07;
+      capLine.material.opacity = 0.34 + Math.sin(elapsed * 1.15) * 0.1;
+      capNodeMat.opacity = 0.84 + Math.sin(elapsed * 2.1) * 0.14;
 
       nextMeteorIn -= dt;
       if (nextMeteorIn <= 0) {
@@ -1521,6 +1645,329 @@ export function createCelebrationFX() {
           lanterns.splice(i, 1);
         }
       }
+    },
+  };
+}
+
+/**
+ * Idea #1: Drifting 3D rose petals and golden fireflies swirling around the crescent moon pedestal.
+ */
+export function createRomanticAtmosphere() {
+  const group = new THREE.Group();
+  const glowTex = createGlowTexture('#fde68a', 'rgba(253, 224, 71, 0)');
+
+  // 3D Rose petals
+  const petalShape = new THREE.Shape();
+  petalShape.moveTo(0, -0.05);
+  petalShape.bezierCurveTo(0.055, -0.02, 0.06, 0.05, 0, 0.07);
+  petalShape.bezierCurveTo(-0.06, 0.05, -0.055, -0.02, 0, -0.05);
+  const petalGeo = new THREE.ShapeGeometry(petalShape);
+  const petalColors = ['#fb7185', '#f472b6', '#fda4af', '#fbcfe8'];
+
+  const petals = [];
+  for (let i = 0; i < 28; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: petalColors[i % petalColors.length],
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const mesh = new THREE.Mesh(petalGeo, mat);
+    const radius = 1.1 + Math.random() * 2.1;
+    const angle = Math.random() * Math.PI * 2;
+    const y = Math.random() * 3.2;
+    mesh.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    group.add(mesh);
+    petals.push({
+      mesh,
+      radius,
+      angle,
+      speed: 0.16 + Math.random() * 0.22,
+      fallSpeed: 0.14 + Math.random() * 0.18,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  // Warm golden fireflies
+  const fireflies = [];
+  for (let i = 0; i < 22; i++) {
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: i % 3 === 0 ? '#f9a8d4' : '#fde68a',
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    const s = 0.12 + Math.random() * 0.1;
+    sprite.scale.set(s, s, 1);
+    const radius = 0.95 + Math.random() * 1.9;
+    const angle = Math.random() * Math.PI * 2;
+    const baseY = 0.2 + Math.random() * 2.5;
+    group.add(sprite);
+    fireflies.push({
+      sprite,
+      radius,
+      angle,
+      baseY,
+      speed: (Math.random() > 0.5 ? 1 : -1) * (0.18 + Math.random() * 0.22),
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  let swirlBoost = 0;
+
+  return {
+    group,
+    boostBurst() {
+      swirlBoost = 1.6;
+    },
+    update(dt, elapsed) {
+      swirlBoost = Math.max(0, swirlBoost - dt * 0.9);
+      const speedMul = 1 + swirlBoost * 2.2;
+
+      for (const p of petals) {
+        p.angle += p.speed * speedMul * dt;
+        p.mesh.position.y -= p.fallSpeed * dt;
+        if (p.mesh.position.y < -0.35) {
+          p.mesh.position.y = 3.15;
+        }
+        p.mesh.position.x = Math.cos(p.angle) * p.radius;
+        p.mesh.position.z = Math.sin(p.angle) * p.radius;
+        p.mesh.rotation.x = elapsed * 1.3 + p.phase;
+        p.mesh.rotation.y = elapsed * 0.9 + p.phase;
+      }
+
+      for (const f of fireflies) {
+        f.angle += f.speed * speedMul * dt;
+        f.sprite.position.set(
+          Math.cos(f.angle) * f.radius,
+          f.baseY + Math.sin(elapsed * 1.7 + f.phase) * 0.24,
+          Math.sin(f.angle) * f.radius
+        );
+        f.sprite.material.opacity = 0.35 + Math.abs(Math.sin(elapsed * 2.2 + f.phase)) * 0.55;
+      }
+    },
+  };
+}
+
+/**
+ * Idea #2: Clickable 3D Glass Date Night Jar on the left side of the crescent pedestal.
+ */
+export function createDateNightJar() {
+  const jarRoot = new THREE.Group();
+  jarRoot.position.set(-2.08, 0.16, 0.88);
+  jarRoot.rotation.y = 0.42;
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: '#e0f2fe',
+    roughness: 0.08,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.34,
+    clearcoat: 1.0,
+    depthWrite: false,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#fde68a',
+    emissive: '#f59e0b',
+    emissiveIntensity: 0.3,
+    metalness: 0.8,
+    roughness: 0.2,
+  });
+
+  // Glass jar body
+  const jarBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.68, 24), glassMat);
+  jarBody.position.y = 0.34;
+  jarBody.userData = { interactiveType: 'datejar' };
+  jarRoot.add(jarBody);
+
+  // Jar neck + gold lid + star finial
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.1, 24), glassMat);
+  neck.position.y = 0.72;
+  neck.userData = { interactiveType: 'datejar' };
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 24), goldMat);
+  lid.position.y = 0.8;
+  lid.userData = { interactiveType: 'datejar' };
+  jarRoot.add(neck, lid);
+
+  const starGeo = new THREE.ExtrudeGeometry(createStarShape(0.1, 0.044, 5), {
+    depth: 0.03,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+  });
+  starGeo.center();
+  const finial = new THREE.Mesh(starGeo, goldMat);
+  finial.position.y = 0.94;
+  finial.userData = { interactiveType: 'datejar' };
+  jarRoot.add(finial);
+
+  // Glowing star-notes inside jar
+  const noteColors = ['#f472b6', '#fde047', '#a78bfa', '#34d399', '#fb7185'];
+  const notes = [];
+  for (let i = 0; i < 8; i++) {
+    const note = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.068, 0),
+      new THREE.MeshStandardMaterial({
+        color: noteColors[i % noteColors.length],
+        emissive: noteColors[i % noteColors.length],
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+      })
+    );
+    const a = (i / 8) * Math.PI * 2;
+    note.position.set(Math.cos(a) * 0.14, 0.14 + (i % 4) * 0.11, Math.sin(a) * 0.14);
+    note.userData = { interactiveType: 'datejar' };
+    jarRoot.add(note);
+    notes.push(note);
+  }
+
+  const jarLight = new THREE.PointLight('#fbbf24', 0.9, 2.8);
+  jarLight.position.set(0, 0.38, 0);
+  jarRoot.add(jarLight);
+
+  const hitBox = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.45, 1.05, 12),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitBox.position.y = 0.48;
+  hitBox.userData = { interactiveType: 'datejar' };
+  jarRoot.add(hitBox);
+
+  let shakeTimer = 0;
+
+  return {
+    group: jarRoot,
+    triggerShake() {
+      shakeTimer = 1.0;
+    },
+    update(dt, elapsed) {
+      finial.rotation.y = elapsed * 1.4;
+      notes.forEach((n, idx) => {
+        n.rotation.y = elapsed * 1.1 + idx;
+        n.rotation.x = elapsed * 0.8 + idx;
+      });
+
+      if (shakeTimer > 0) {
+        shakeTimer = Math.max(0, shakeTimer - dt);
+        jarRoot.rotation.z = Math.sin(elapsed * 32) * 0.16 * shakeTimer;
+        jarRoot.position.y = 0.16 + Math.sin(shakeTimer * Math.PI) * 0.12;
+      } else {
+        jarRoot.rotation.z = THREE.MathUtils.lerp(jarRoot.rotation.z, 0, dt * 6);
+        jarRoot.position.y = 0.16 + Math.sin(elapsed * 1.9 + 1.2) * 0.03;
+      }
+    },
+  };
+}
+
+/**
+ * Idea #5: 3D Blooming Rose Bouquet & Glowing Promise Heart that rises beside her after cake blow + slice.
+ */
+export function createBirthdayBouquet() {
+  const bouquet = new THREE.Group();
+  bouquet.position.set(0.86, 0.04, 0.36);
+  bouquet.scale.setScalar(0.001);
+  bouquet.visible = false;
+
+  // Blush silk wrapping cone
+  const wrapMat = new THREE.MeshPhysicalMaterial({
+    color: '#fce7f3',
+    roughness: 0.4,
+    sheen: 0.8,
+    side: THREE.DoubleSide,
+  });
+  const wrapCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 24, 1, true), wrapMat);
+  wrapCone.rotation.x = Math.PI;
+  wrapCone.position.y = 0.24;
+  bouquet.add(wrapCone);
+
+  const ribbonBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.11, 0.02, 10, 24),
+    new THREE.MeshStandardMaterial({ color: '#fde047', metalness: 0.8, roughness: 0.2 })
+  );
+  ribbonBand.rotation.x = Math.PI / 2;
+  ribbonBand.position.y = 0.22;
+  bouquet.add(ribbonBand);
+
+  const roseMat = new THREE.MeshPhysicalMaterial({
+    color: '#e11d48',
+    emissive: '#881337',
+    emissiveIntensity: 0.25,
+    roughness: 0.28,
+    sheen: 0.6,
+  });
+  const pinkRoseMat = new THREE.MeshPhysicalMaterial({
+    color: '#f472b6',
+    emissive: '#9d174d',
+    emissiveIntensity: 0.2,
+    roughness: 0.28,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.45 });
+
+  // 5 layered roses in the bouquet
+  const roseOffsets = [
+    [0, 0.5, 0],
+    [-0.12, 0.46, 0.08],
+    [0.12, 0.46, 0.08],
+    [-0.08, 0.47, -0.1],
+    [0.09, 0.47, -0.1],
+  ];
+  roseOffsets.forEach(([x, y, z], idx) => {
+    const rGroup = new THREE.Group();
+    const outer = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.055, 0.022, 28, 6, 2, 3),
+      idx % 2 === 0 ? roseMat : pinkRoseMat
+    );
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), leafMat);
+    leaf.scale.set(1.3, 0.3, 0.7);
+    leaf.position.y = -0.05;
+    rGroup.add(outer, leaf);
+    rGroup.position.set(x, y, z);
+    bouquet.add(rGroup);
+  });
+
+  // Floating glowing promise heart above bouquet
+  const promiseHeart = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(createHeartShape(0.09), {
+      depth: 0.03,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    }),
+    new THREE.MeshStandardMaterial({
+      color: '#fde68a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.65,
+      metalness: 0.75,
+      roughness: 0.2,
+    })
+  );
+  promiseHeart.geometry.center();
+  promiseHeart.position.y = 0.78;
+  bouquet.add(promiseHeart);
+
+  let visibleTarget = false;
+  let showProgress = 0;
+
+  return {
+    group: bouquet,
+    setVisible(vis) {
+      visibleTarget = vis;
+      if (vis) bouquet.visible = true;
+    },
+    update(dt, elapsed) {
+      showProgress = THREE.MathUtils.lerp(showProgress, visibleTarget ? 1 : 0, dt * 4);
+      bouquet.scale.setScalar(Math.max(0.001, showProgress));
+      if (!visibleTarget && showProgress < 0.02) {
+        bouquet.visible = false;
+      }
+      bouquet.position.y = 0.04 + Math.sin(elapsed * 2) * 0.025;
+      promiseHeart.rotation.y = elapsed * 1.8;
+      promiseHeart.position.y = 0.78 + Math.sin(elapsed * 2.5) * 0.04;
     },
   };
 }

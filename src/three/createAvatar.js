@@ -3,6 +3,66 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
+function createMandalaTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.translate(256, 256);
+
+  // Outer filigree circles
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 238, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(249, 168, 212, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 214, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 16 Lotus petals around mandala ring
+  for (let i = 0; i < 16; i++) {
+    ctx.save();
+    ctx.rotate((i / 16) * Math.PI * 2);
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.75)' : 'rgba(244, 114, 182, 0.65)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -150);
+    ctx.quadraticCurveTo(22, -195, 0, -230);
+    ctx.quadraticCurveTo(-22, -195, 0, -150);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(0, -238, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Inner sacred geometry star
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 12; i++) {
+    ctx.save();
+    ctx.rotate((i / 12) * Math.PI * 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -95);
+    ctx.lineTo(28, -148);
+    ctx.lineTo(0, -160);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createStarShape(outerR = 0.06, innerR = 0.026, points = 5) {
   const shape = new THREE.Shape();
   for (let i = 0; i < points * 2; i++) {
@@ -723,6 +783,39 @@ export function createAvatarRig(config, onModelProgress) {
     pedestal.add(s);
     moonStars.push(s);
   }
+
+  // Golden Mandala Halo beneath the crescent moon pedestal
+  const mandalaPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 4.4),
+    new THREE.MeshBasicMaterial({
+      map: createMandalaTexture(),
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    })
+  );
+  mandalaPlane.rotation.x = -Math.PI / 2;
+  mandalaPlane.position.set(-0.08, -0.34, 0);
+  pedestal.add(mandalaPlane);
+
+  // Delicate floating diyas (golden tea-lights) along the outer crescent aura
+  const diyas = [];
+  const diyaBowlGeo = new THREE.CylinderGeometry(0.065, 0.04, 0.036, 14);
+  const diyaFlameGeo = new THREE.ConeGeometry(0.022, 0.065, 10);
+  const diyaFlameMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+  for (let i = 0; i < 5; i++) {
+    const dGroup = new THREE.Group();
+    const bowl = new THREE.Mesh(diyaBowlGeo, goldTrimMat);
+    const flame = new THREE.Mesh(diyaFlameGeo, diyaFlameMat);
+    flame.position.y = 0.048;
+    dGroup.add(bowl, flame);
+    const angle = -Math.PI * 0.62 + i * 0.62;
+    dGroup.position.set(Math.cos(angle) * 1.72 - 0.1, -0.02, Math.sin(angle) * 1.72);
+    pedestal.add(dGroup);
+    diyas.push({ group: dGroup, flame, baseY: -0.02, offset: i * 1.3 });
+  }
   root.add(pedestal);
 
   // --- Character Holder ---
@@ -1374,6 +1467,12 @@ export function createAvatarRig(config, onModelProgress) {
       root.position.y = Math.sin(elapsed * 1.45) * 0.085;
       haloRing.rotation.z = elapsed * 0.38;
       innerHalo.rotation.z = -elapsed * 0.55;
+      mandalaPlane.rotation.z = elapsed * 0.12;
+      diyas.forEach((d) => {
+        d.group.position.y = d.baseY + Math.sin(elapsed * 2.2 + d.offset) * 0.028;
+        const flick = 0.88 + Math.sin(elapsed * 18 + d.offset) * 0.14;
+        d.flame.scale.set(1, flick, 1);
+      });
       moonStars.forEach((s, idx) => {
         s.rotation.y = elapsed * 1.5 + idx;
         s.position.y = 0.08 + (idx % 2) * 0.14 + Math.sin(elapsed * 2.4 + idx) * 0.025;

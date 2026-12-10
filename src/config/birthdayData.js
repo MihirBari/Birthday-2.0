@@ -8,6 +8,159 @@
 export const BIRTHDAY_CONFIG = {
   herName: 'Vanshika',
   senderName: 'Yours Forever- Papad',
+  // Set to the day you met or started dating (YYYY-MM-DD) for the "Together Since" cosmic counter
+  relationshipStartDate: '2024-06-15',
+  relationshipLabel: 'Falling for you',
+
+  // Her Sun Sign constellation displayed behind her in the night sky (Jan 18 = Capricorn)
+  zodiac: {
+    sign: 'Capricorn',
+    symbol: '♑',
+    dates: 'December 22 – January 19',
+    element: 'Earth · Cardinal',
+    title: 'Written in the Stars — Capricorn',
+    message:
+      'Born under the Sea-Goat stars on January 18: fiercely determined, quietly protective, endlessly loyal, and somehow still pure warmth to everyone lucky enough to be in your orbit.',
+  },
+
+  // Vinyl Jukebox tracks (tap the spinning vinyl to cycle)
+  jukeboxTracks: [
+    {
+      id: 'track-birthday',
+      title: 'Happy Birthday, Vanshika',
+      artist: 'Birthday Dedication',
+      url: '/audio/happy_birthday_vanshika.mp4',
+      mode: 'audio',
+    },
+    {
+      id: 'track-musicbox',
+      title: 'Starlight Music Box',
+      artist: 'Cosmic Lullaby',
+      url: null,
+      mode: 'musicbox',
+    },
+    {
+      id: 'track-serenade',
+      title: 'Our Song (Midnight Serenade)',
+      artist: 'Dreamy Synth Pad',
+      url: null,
+      mode: 'serenade',
+    },
+  ],
+
+  // Date Night Jar ideas (tapped from the 3D glass jar beside the pedestal)
+  dateIdeas: [
+    {
+      id: 'date-1',
+      title: 'Midnight Ice Cream & Long Drive',
+      vibe: 'Spontaneous',
+      note: 'Windows down, your playlist on full volume, and zero plans except driving nowhere.',
+    },
+    {
+      id: 'date-2',
+      title: 'Sunset Rooftop Picnic',
+      vibe: 'Golden Hour',
+      note: 'Fairy lights, warm blankets, your favorite snacks, and watching the stars appear.',
+    },
+    {
+      id: 'date-3',
+      title: 'Cook Dinner Together (No Recipes)',
+      vibe: 'Cozy Night In',
+      note: 'You pick the dessert, I handle the mess, and we dance in the kitchen while it cooks.',
+    },
+    {
+      id: 'date-4',
+      title: 'Sunrise Coffee & Polaroid Walk',
+      vibe: 'Early Morning',
+      note: 'Just us, warm coffee, and capturing candid photos before the city wakes up.',
+    },
+    {
+      id: 'date-5',
+      title: 'No-Phone Movie Marathon Fort',
+      vibe: 'Blanket Fort',
+      note: 'Pillows everywhere, popcorn bowls, and your favorite movies back-to-back.',
+    },
+  ],
+
+  // "Our Places" 3D Star Globe pins (customize lat/lng & memories!)
+  ourPlaces: [
+    {
+      id: 'place-1',
+      name: 'Where Our Story Started',
+      tag: 'First Memory',
+      lat: 19.076,
+      lng: 72.8777,
+      color: '#f472b6',
+      note: 'The city where my favorite chapter began—still feels magical every time we pass by.',
+    },
+    {
+      id: 'place-2',
+      name: 'Late Night Coastal Drive',
+      tag: 'Favorite Spot',
+      lat: 15.2993,
+      lng: 74.124,
+      color: '#fcd34d',
+      note: 'Ocean breeze, endless laughter, and wishing the night would never end.',
+    },
+    {
+      id: 'place-3',
+      name: 'Paris Under Fairy Lights',
+      tag: 'Dream Trip',
+      lat: 48.8566,
+      lng: 2.3522,
+      color: '#a78bfa',
+      note: 'Bucket-list promise: croissants at dawn and dancing near the Eiffel Tower at midnight.',
+    },
+    {
+      id: 'place-4',
+      name: 'Northern Lights Escape',
+      tag: 'Bucket List',
+      lat: 64.1466,
+      lng: -21.9426,
+      color: '#34d399',
+      note: 'Watching the aurora borealis together wrapped in the same blanket.',
+    },
+    {
+      id: 'place-5',
+      name: 'Cherry Blossoms in Kyoto',
+      tag: 'Dream Trip',
+      lat: 35.0116,
+      lng: 135.7681,
+      color: '#fb7185',
+      note: 'Walking beneath pink sakura petals holding your hand.',
+    },
+  ],
+
+  // 3-Question "Only You Know" Secret Vault (customize questions & accepted answers!)
+  secretVault: {
+    title: 'The Secret Star Vault',
+    subtitle: 'Answer 3 little questions only we know to unlock your hidden birthday surprise.',
+    questions: [
+      {
+        id: 'q1',
+        prompt: 'What cute nickname is on the sender signature of this site?',
+        hint: 'Check the top or letters — starts with P!',
+        accepted: ['papad'],
+      },
+      {
+        id: 'q2',
+        prompt: 'What month is your birthday universe built for?',
+        hint: 'Think winter — Jan 18!',
+        accepted: ['january', 'jan', '01', '1'],
+      },
+      {
+        id: 'q3',
+        prompt: 'What is your sun sign shining behind you in the sky?',
+        hint: 'Sea-goat stars (Dec 22 – Jan 19)',
+        accepted: ['capricorn', 'makara'],
+      },
+    ],
+    unlockedTitle: 'Secret Birthday Promise Unlocked',
+    unlockedMessage:
+      'You know us better than anyone. Whenever you redeem this secret vault pass, you get one "Say Yes to Anything" day—planned completely around your wishes, zero limits, all love.',
+    unlockedCouponCode: 'CAPRICORN-VIP-0118',
+  },
+
   // Set to her upcoming birthday in YYYY-MM-DD and HH:MM:SS (local time).
   // Set `requireBirthdayUnlock: true` before deploying if you want it locked until midnight
   // (you can still bypass the lock anytime with `?preview=1` in the URL).

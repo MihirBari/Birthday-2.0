@@ -15,6 +15,7 @@ const MUSIC_BOX_NOTES = [
 export function useBirthdayAudio({
   songUrl,
   ambientUrl = null,
+  jukeboxMode = 'musicbox',
   hasEntered = false,
   isWishMode,
   isMicListening,
@@ -159,6 +160,23 @@ export function useBirthdayAudio({
   useEffect(() => {
     const shouldPlayAmbient = hasEntered && !isWishMode && !isMuted && !isVoicePlaying;
     const customAmb = ambientAudioRef.current;
+    const mainAudio = audioRef.current;
+
+    // If jukebox is set to 'audio', play the main birthday song gently in the cosmos too
+    if (jukeboxMode === 'audio' && mainAudio && !isWishMode) {
+      if (shouldPlayAmbient) {
+        if (customAmb) customAmb.pause();
+        mainAudio.volume = 0.55;
+        mainAudio.play().catch(() => {});
+      } else {
+        mainAudio.pause();
+      }
+      return undefined;
+    }
+
+    if (mainAudio && !isWishMode && !mainAudio.paused) {
+      mainAudio.pause();
+    }
 
     if (customAmb) {
       if (shouldPlayAmbient) {
@@ -176,6 +194,32 @@ export function useBirthdayAudio({
       const ctx = getSfxContext();
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
+
+      if (jukeboxMode === 'serenade') {
+        // Warm dreamy synth pad chord progression
+        const chordStart = (Math.floor(stepIdx / 2) * 4) % MUSIC_BOX_NOTES.length;
+        const chord = [
+          MUSIC_BOX_NOTES[chordStart] * 0.5,
+          MUSIC_BOX_NOTES[chordStart + 1] * 0.5,
+          MUSIC_BOX_NOTES[chordStart + 2] * 0.5,
+        ];
+        stepIdx += 1;
+        chord.forEach((f) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.014, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 2.15);
+        });
+        return;
+      }
+
       const freq = MUSIC_BOX_NOTES[stepIdx % MUSIC_BOX_NOTES.length];
       stepIdx += 1;
 
@@ -192,13 +236,13 @@ export function useBirthdayAudio({
       osc.stop(now + 1.45);
     };
 
-    const initialTimer = setTimeout(playSoftNote, 380);
-    const intervalId = setInterval(playSoftNote, 920);
+    const initialTimer = setTimeout(playSoftNote, 360);
+    const intervalId = setInterval(playSoftNote, jukeboxMode === 'serenade' ? 1600 : 920);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(intervalId);
     };
-  }, [hasEntered, isWishMode, isMuted, isVoicePlaying, getSfxContext]);
+  }, [hasEntered, isWishMode, isMuted, isVoicePlaying, jukeboxMode, getSfxContext]);
 
   // Start song when entering Wish Mode; stop & reset when leaving Wish Mode
   useEffect(() => {

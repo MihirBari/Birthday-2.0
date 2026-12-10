@@ -8,11 +8,14 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createAvatarRig } from '../three/createAvatar';
 import {
+  createBirthdayBouquet,
   createBirthdayCake,
   createCelebrationFX,
+  createDateNightJar,
   createGiftBoxAndCapsules,
   createMemoryOrbit,
   createNebulaBackdrop,
+  createRomanticAtmosphere,
   createStarfield,
 } from '../three/createUniverseProps';
 
@@ -25,6 +28,8 @@ export function UniverseCanvas({
   config,
   isGiftOpen,
   isWishMode,
+  showBouquet = false,
+  isBackdropDimmed = false,
   candlesLit,
   isCakeSliced,
   storyIndex = -1,
@@ -33,9 +38,12 @@ export function UniverseCanvas({
   wishText,
   onSelectMemory,
   onSelectCapsule,
+  onSelectZodiac,
+  onSelectDateJar,
   onToggleGift,
   onAvatarTap,
   onModelProgress,
+  onRegisterSnap,
 }) {
   const mountRef = useRef(null);
 
@@ -43,6 +51,8 @@ export function UniverseCanvas({
   const stateRef = useRef({
     isGiftOpen,
     isWishMode,
+    showBouquet,
+    isBackdropDimmed,
     candlesLit,
     isCakeSliced,
     storyIndex,
@@ -50,14 +60,24 @@ export function UniverseCanvas({
     wishText,
     onSelectMemory,
     onSelectCapsule,
+    onSelectZodiac,
+    onSelectDateJar,
     onToggleGift,
     onAvatarTap,
     onModelProgress,
+    onRegisterSnap,
   });
+  const registerSnapRef = useRef(onRegisterSnap);
+  useEffect(() => {
+    registerSnapRef.current = onRegisterSnap;
+  }, [onRegisterSnap]);
+
   useEffect(() => {
     stateRef.current = {
       isGiftOpen,
       isWishMode,
+      showBouquet,
+      isBackdropDimmed,
       candlesLit,
       isCakeSliced,
       storyIndex,
@@ -65,6 +85,8 @@ export function UniverseCanvas({
       wishText,
       onSelectMemory,
       onSelectCapsule,
+      onSelectZodiac,
+      onSelectDateJar,
       onToggleGift,
       onAvatarTap,
       onModelProgress,
@@ -72,6 +94,8 @@ export function UniverseCanvas({
   }, [
     isGiftOpen,
     isWishMode,
+    showBouquet,
+    isBackdropDimmed,
     candlesLit,
     isCakeSliced,
     storyIndex,
@@ -79,6 +103,8 @@ export function UniverseCanvas({
     wishText,
     onSelectMemory,
     onSelectCapsule,
+    onSelectZodiac,
+    onSelectDateJar,
     onToggleGift,
     onAvatarTap,
     onModelProgress,
@@ -100,7 +126,11 @@ export function UniverseCanvas({
     const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 120);
     camera.position.copy(UNIVERSE_CAMERA_POS);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -169,24 +199,36 @@ export function UniverseCanvas({
 
     // Build 3D objects
     const nebula = createNebulaBackdrop();
-    const starfield = createStarfield();
+    const starfield = createStarfield(config.zodiac);
+    const atmosphere = createRomanticAtmosphere();
     const avatar = createAvatarRig(config, (pct) => {
       stateRef.current.onModelProgress?.(pct);
     });
     const memories = createMemoryOrbit(config.memories);
     const giftSystem = createGiftBoxAndCapsules(config.giftCapsules);
+    const dateJar = createDateNightJar();
+    const bouquet = createBirthdayBouquet();
     const cake = createBirthdayCake(config.herName);
     const fx = createCelebrationFX();
 
     scene.add(nebula.group);
     scene.add(starfield.group);
+    scene.add(atmosphere.group);
     scene.add(avatar.group);
     scene.add(memories.group);
     scene.add(giftSystem.group);
+    scene.add(dateJar.group);
+    scene.add(bouquet.group);
     scene.add(cake.group);
     scene.add(fx.group);
 
-    sceneApiRef.current = { avatar, giftSystem, cake, fx };
+    sceneApiRef.current = { avatar, giftSystem, dateJar, bouquet, cake, fx, atmosphere };
+
+    const captureSkyDataUrl = () => {
+      composer.render();
+      return renderer.domElement.toDataURL('image/png');
+    };
+    registerSnapRef.current?.(captureSkyDataUrl);
 
     // Pointer tracking + raycasting
     const pointerNdc = new THREE.Vector2(0, 0);
@@ -255,6 +297,12 @@ export function UniverseCanvas({
         setTimeout(() => stateRef.current.onSelectMemory?.(payload), 0);
       } else if (interactiveType === 'capsule') {
         setTimeout(() => stateRef.current.onSelectCapsule?.(payload), 0);
+      } else if (interactiveType === 'zodiac') {
+        setTimeout(() => stateRef.current.onSelectZodiac?.(payload), 0);
+      } else if (interactiveType === 'datejar') {
+        dateJar.triggerShake();
+        atmosphere.boostBurst();
+        setTimeout(() => stateRef.current.onSelectDateJar?.(), 0);
       } else if (interactiveType === 'giftbox') {
         stateRef.current.onToggleGift?.();
       } else if (interactiveType === 'avatar') {
@@ -265,6 +313,7 @@ export function UniverseCanvas({
           avatar.triggerWave();
         }
         fx.spawnHearts();
+        atmosphere.boostBurst();
         stateRef.current.onAvatarTap?.();
       }
     };
@@ -358,14 +407,24 @@ export function UniverseCanvas({
       cake.setVisible(s.isWishMode);
       cake.setLit(s.candlesLit);
       cake.setSliced?.(Boolean(s.isCakeSliced));
+      bouquet.setVisible(Boolean(s.showBouquet));
+
+      // Keep stage clutter-free on secondary routes (vault/memories) while starfield keeps shimmering
+      const showMainProps = !s.isBackdropDimmed;
+      giftSystem.group.visible = showMainProps;
+      dateJar.group.visible = showMainProps && !s.isWishMode;
+      avatar.group.visible = !s.isBackdropDimmed;
 
       const pauseOrbit =
         hoveredType === 'memory' || hoveredType === 'capsule' || s.storyIndex >= 0;
       nebula.update(dt, elapsed);
       starfield.update(dt, elapsed);
+      atmosphere.update(dt, elapsed);
       avatar.update(dt, elapsed, pointerNdc);
-      memories.update(dt, elapsed, camera.position, pauseOrbit, s.isWishMode);
+      memories.update(dt, elapsed, camera.position, pauseOrbit, s.isWishMode || s.isBackdropDimmed);
       giftSystem.update(dt, elapsed, pauseOrbit);
+      dateJar.update(dt, elapsed);
+      bouquet.update(dt, elapsed);
       cake.update(dt, elapsed, s.blowLevel);
       fx.update(dt, elapsed);
 
@@ -377,6 +436,7 @@ export function UniverseCanvas({
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      registerSnapRef.current?.(null);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       controls.removeEventListener('start', cancelCameraLerp);
@@ -399,12 +459,14 @@ export function UniverseCanvas({
     if (fireworksNonce > 0 && sceneApiRef.current) {
       sceneApiRef.current.fx.spawnFireworks(stateRef.current.wishText);
       sceneApiRef.current.avatar.triggerCelebrate?.();
+      sceneApiRef.current.atmosphere?.boostBurst();
     }
   }, [fireworksNonce]);
 
   useEffect(() => {
     if (isCakeSliced && sceneApiRef.current) {
       sceneApiRef.current.fx.spawnCakeSparklers?.();
+      sceneApiRef.current.atmosphere?.boostBurst();
     }
   }, [isCakeSliced]);
 

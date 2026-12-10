@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Check, ChevronLeft, ChevronRight, Gift, Sparkles, Ticket, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Dices, Gift, Sparkles, Stars, Ticket, X } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 
 export function DetailDialog({
@@ -7,6 +7,7 @@ export function DetailDialog({
   onClose,
   redeemedCoupons,
   onRedeemCoupon,
+  onDrawAnotherDate,
   onVoiceNotePlay,
   memoryIndex = -1,
   memoryCount = 0,
@@ -50,8 +51,10 @@ export function DetailDialog({
   }, []);
 
   const isMemory = selection?.type === 'memory';
+  const isZodiac = selection?.type === 'zodiac';
+  const isDateJar = selection?.type === 'datejar';
   const item = selection?.item;
-  const isCoupon = !isMemory && item?.kind === 'coupon';
+  const isCoupon = !isMemory && !isZodiac && !isDateJar && item?.kind === 'coupon';
   const isRedeemed = item && redeemedCoupons.includes(item.id);
 
   // Keyboard arrow navigation between memory Polaroids
@@ -79,13 +82,23 @@ export function DetailDialog({
             <div className="dialog-title-row">
               {isMemory ? (
                 <Sparkles size={18} className="dialog-accent-icon" aria-hidden="true" />
+              ) : isZodiac ? (
+                <Stars size={18} className="dialog-accent-icon" aria-hidden="true" />
+              ) : isDateJar ? (
+                <Dices size={18} className="dialog-accent-icon" aria-hidden="true" />
               ) : isCoupon ? (
                 <Ticket size={18} className="dialog-accent-icon" aria-hidden="true" />
               ) : (
                 <Gift size={18} className="dialog-accent-icon" aria-hidden="true" />
               )}
               <span className="detail-tag">
-                {isMemory ? item.date : item.label}
+                {isMemory
+                  ? item.date
+                  : isZodiac
+                    ? `${item.symbol} ${item.sign} · ${item.dates}`
+                    : isDateJar
+                      ? `Date Night Jar · ${item.vibe}`
+                      : item.label}
               </span>
             </div>
 
@@ -149,6 +162,34 @@ export function DetailDialog({
                   </button>
                 </div>
               )}
+            </div>
+          ) : isZodiac ? (
+            <div className="capsule-card-view">
+              <div className="zodiac-crest" aria-hidden="true">
+                {item.symbol}
+              </div>
+              <h1 id="detail-dialog-heading" className="dialog-title">
+                {item.title}
+              </h1>
+              <p className="detail-tag zodiac-element-line">{item.element}</p>
+              <p className="detail-copy">{item.message}</p>
+            </div>
+          ) : isDateJar ? (
+            <div className="capsule-card-view">
+              <h1 id="detail-dialog-heading" className="dialog-title">
+                {item.title}
+              </h1>
+              <p className="detail-copy">{item.note}</p>
+              <div className="coupon-footer">
+                <button
+                  type="button"
+                  className="glass-btn glass-btn--primary"
+                  onClick={onDrawAnotherDate}
+                >
+                  <Dices size={16} aria-hidden="true" />
+                  <span>Draw Another Star Note</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="capsule-card-view">
