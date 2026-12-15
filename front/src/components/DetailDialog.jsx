@@ -1,12 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Dices, Gift, Sparkles, Stars, Ticket, X } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
+import { ClaimStatusBox } from './ClaimStatusBox';
 
 export function DetailDialog({
   selection,
   onClose,
   redeemedCoupons,
+  claimedDates = [],
+  claims = [],
+  senderShortName = 'Papad',
   onRedeemCoupon,
+  onClaimDateIdea,
   onDrawAnotherDate,
   onVoiceNotePlay,
   memoryIndex = -1,
@@ -15,6 +20,10 @@ export function DetailDialog({
   onNextMemory,
 }) {
   const dialogRef = useRef(null);
+  const selectionKey = selection ? `${selection.type}:${selection.item?.id || ''}` : '';
+  const [noteDraft, setNoteDraft] = useState({ key: '', value: '' });
+  const claimNote = noteDraft.key === selectionKey ? noteDraft.value : '';
+  const setClaimNote = (value) => setNoteDraft({ key: selectionKey, value });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -55,7 +64,13 @@ export function DetailDialog({
   const isDateJar = selection?.type === 'datejar';
   const item = selection?.item;
   const isCoupon = !isMemory && !isZodiac && !isDateJar && item?.kind === 'coupon';
-  const isRedeemed = item && redeemedCoupons.includes(item.id);
+  const isRedeemed = Boolean(item && redeemedCoupons.includes(item.id));
+  const isDateClaimed = Boolean(item && isDateJar && claimedDates.includes(item.id));
+  const activeClaim = item
+    ? claims.find(
+        (c) => c.itemId === item.id && c.type === (isDateJar ? 'date' : isCoupon ? 'coupon' : '')
+      )
+    : null;
 
   // Keyboard arrow navigation between memory Polaroids
   useEffect(() => {
@@ -180,7 +195,29 @@ export function DetailDialog({
                 {item.title}
               </h1>
               <p className="detail-copy">{item.note}</p>
-              <div className="coupon-footer">
+              {!isDateClaimed && (
+                <input
+                  type="text"
+                  className="wish-input claim-note-input"
+                  value={claimNote}
+                  onChange={(e) => setClaimNote(e.target.value)}
+                  placeholder="Preferred day or note for me (optional)..."
+                  maxLength={140}
+                />
+              )}
+              <div className="coupon-footer date-jar-actions">
+                <button
+                  type="button"
+                  className={`glass-btn ${isDateClaimed ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
+                  onClick={() => {
+                    onClaimDateIdea?.(item, claimNote);
+                    setClaimNote('');
+                  }}
+                  aria-pressed={isDateClaimed}
+                >
+                  <Check size={16} aria-hidden="true" />
+                  <span>{isDateClaimed ? 'Date Claimed ♥' : 'Claim This Date'}</span>
+                </button>
                 <button
                   type="button"
                   className="glass-btn glass-btn--primary"
@@ -190,6 +227,11 @@ export function DetailDialog({
                   <span>Draw Another Star Note</span>
                 </button>
               </div>
+              <ClaimStatusBox
+                claim={activeClaim}
+                isClaimed={isDateClaimed}
+                senderName={senderShortName}
+              />
             </div>
           ) : (
             <div className="capsule-card-view">
@@ -200,15 +242,33 @@ export function DetailDialog({
 
               {isCoupon && (
                 <div className="coupon-footer">
+                  {!isRedeemed && (
+                    <input
+                      type="text"
+                      className="wish-input claim-note-input"
+                      value={claimNote}
+                      onChange={(e) => setClaimNote(e.target.value)}
+                      placeholder="Add a preferred day or note (optional)..."
+                      maxLength={140}
+                    />
+                  )}
                   <button
                     type="button"
                     className={`glass-btn ${isRedeemed ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
-                    onClick={() => onRedeemCoupon(item.id)}
+                    onClick={() => {
+                      onRedeemCoupon(item.id, claimNote);
+                      setClaimNote('');
+                    }}
                     aria-pressed={isRedeemed}
                   >
                     <Check size={16} aria-hidden="true" />
                     <span>{isRedeemed ? 'Coupon Claimed ♥' : 'Claim Birthday Coupon'}</span>
                   </button>
+                  <ClaimStatusBox
+                    claim={activeClaim}
+                    isClaimed={isRedeemed}
+                    senderName={senderShortName}
+                  />
                 </div>
               )}
             </div>

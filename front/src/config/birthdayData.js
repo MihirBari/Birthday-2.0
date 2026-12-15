@@ -8,6 +8,7 @@
 export const BIRTHDAY_CONFIG = {
   herName: 'Vanshika',
   senderName: 'Yours Forever- Papad',
+  senderShortName: 'Papad',
   // Set to the day you met or started dating (YYYY-MM-DD) for the "Together Since" cosmic counter
   relationshipStartDate: '2024-06-15',
   relationshipLabel: 'Falling for you',
@@ -189,7 +190,10 @@ export const BIRTHDAY_CONFIG = {
   avatarVoiceNoteUrl: null,
   avatarVoiceNoteLabel: 'A little birthday note from me',
 
-  // Optional: webhook URL (e.g. Formspree, Web3Forms, or custom endpoint) to receive a ping
+  // Express backend base URL (leave '' to use same-origin /api via Vite proxy or Express static hosting)
+  apiBaseUrl: '',
+
+  // Optional: external webhook URL (e.g. Formspree, Web3Forms) to also receive a ping
   // when she sends her wish or claims a birthday coupon.
   notificationWebhookUrl: null,
 

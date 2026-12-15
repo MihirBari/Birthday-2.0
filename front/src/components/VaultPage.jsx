@@ -8,10 +8,12 @@ import {
   KeyRound,
   LockOpen,
   MailOpen,
+  MessageSquarePlus,
   Sparkles,
   Ticket,
 } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
+import { ClaimStatusBox } from './ClaimStatusBox';
 
 /**
  * Dedicated `/vault` route hosting:
@@ -24,19 +26,27 @@ export function VaultPage({
   openedIds,
   onMarkOpened,
   senderName,
+  senderShortName = 'Papad',
   secretVault,
   isVaultUnlocked,
   onUnlockVault,
   dateIdeas,
   drawnDateIdea,
+  claimedDates = [],
   onDrawDateIdea,
+  onClaimDateIdea,
+  onAddClaimComment,
   capsules,
   redeemedCoupons,
   onRedeemCoupon,
+  claims = [],
   onVoiceNotePlay,
 }) {
   const [tab, setTab] = useState('letters'); // 'letters' | 'quiz' | 'jar'
   const [activeLetter, setActiveLetter] = useState(null);
+  const [dateNote, setDateNote] = useState('');
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [submittingCommentId, setSubmittingCommentId] = useState(null);
   const [answers, setAnswers] = useState(() =>
     Object.fromEntries((secretVault?.questions || []).map((q) => [q.id, '']))
   );
@@ -65,6 +75,24 @@ export function VaultPage({
   };
 
   const coupons = capsules.filter((c) => c.kind === 'coupon');
+  const claimedDateClaims = claims.filter((c) => c.type === 'date');
+  const findClaim = (type, itemId) =>
+    claims.find((c) => c.type === type && c.itemId === itemId);
+
+  const handleCommentSubmit = async (e, claimId) => {
+    e.preventDefault();
+    const draft = (commentDrafts[claimId] || '').trim();
+    if (!draft || submittingCommentId === claimId) return;
+    setSubmittingCommentId(claimId);
+    const saved = await onAddClaimComment?.(claimId, draft);
+    setSubmittingCommentId(null);
+    if (saved) {
+      setCommentDrafts((prev) => ({ ...prev, [claimId]: '' }));
+    }
+  };
+  const vaultClaim = findClaim('vault', secretVault?.unlockedCouponCode);
+  const drawnDateClaim = drawnDateIdea ? findClaim('date', drawnDateIdea.id) : null;
+  const isDrawnDateClaimed = Boolean(drawnDateIdea && claimedDates.includes(drawnDateIdea.id));
 
   return (
     <section className="route-panel route-panel--wide" aria-label="Secret Vault and Letters">
@@ -178,6 +206,11 @@ export function VaultPage({
             </div>
             <h3>{secretVault.unlockedTitle}</h3>
             <p>{secretVault.unlockedMessage}</p>
+            <ClaimStatusBox
+              claim={vaultClaim}
+              isClaimed={isVaultUnlocked}
+              senderName={senderShortName}
+            />
           </article>
         ) : (
           <form className="vault-quiz-form" onSubmit={handleUnlockSubmit}>
@@ -235,7 +268,10 @@ export function VaultPage({
               <button
                 type="button"
                 className="glass-btn glass-btn--primary"
-                onClick={onDrawDateIdea}
+                onClick={() => {
+                  setDateNote('');
+                  onDrawDateIdea();
+                }}
               >
                 <Dices size={16} aria-hidden="true" />
                 <span>Draw Idea</span>
@@ -247,12 +283,138 @@ export function VaultPage({
                 <span className="detail-tag">{drawnDateIdea.vibe}</span>
                 <h4>{drawnDateIdea.title}</h4>
                 <p>{drawnDateIdea.note}</p>
+                {!isDrawnDateClaimed && (
+                  <input
+                    type="text"
+                    className="wish-input claim-note-input"
+                    value={dateNote}
+                    onChange={(e) => setDateNote(e.target.value)}
+                    placeholder="Preferred day or note (optional)..."
+                    maxLength={140}
+                  />
+                )}
+                <div className="date-jar-actions">
+                  <button
+                    type="button"
+                    className={`glass-btn ${isDrawnDateClaimed ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
+                    onClick={() => {
+                      onClaimDateIdea?.(drawnDateIdea, dateNote);
+                      setDateNote('');
+                    }}
+                    aria-pressed={isDrawnDateClaimed}
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    <span>{isDrawnDateClaimed ? 'Date Claimed ♥' : 'Claim This Date'}</span>
+                  </button>
+                </div>
+                <ClaimStatusBox
+                  claim={drawnDateClaim}
+                  isClaimed={isDrawnDateClaimed}
+                  senderName={senderShortName}
+                />
               </div>
             ) : (
               <p className="dialog-intro">
                 {dateIdeas.length} cosmic date ideas waiting inside the jar—tap Draw Idea!
               </p>
             )}
+
+            <div className="claimed-dates-section">
+              <div className="claimed-dates-header">
+                <span className="detail-tag">Claimed Dates ({claimedDateClaims.length})</span>
+              </div>
+
+              {claimedDateClaims.length === 0 ? (
+                <p className="claimed-dates-empty">
+                  Claim any date idea above and it will stay saved here so you can leave notes on it anytime.
+                </p>
+              ) : (
+                <ul className="claimed-dates-list">
+                  {claimedDateClaims.map((claim) => {
+                    const ideaMeta = dateIdeas.find((d) => d.id === claim.itemId);
+                    const comments = Array.isArray(claim.comments) ? claim.comments : [];
+                    const inputId = `date-comment-${claim.id}`;
+                    const isSaving = submittingCommentId === claim.id;
+
+                    return (
+                      <li key={claim.id} className="claimed-date-card">
+                        <div className="claimed-date-top">
+                          {ideaMeta?.vibe && <span className="detail-tag">{ideaMeta.vibe}</span>}
+                          <h4>{claim.title}</h4>
+                          {claim.description && <p>{claim.description}</p>}
+                        </div>
+
+                        <ClaimStatusBox
+                          claim={claim}
+                          isClaimed
+                          senderName={senderShortName}
+                        />
+
+                        {comments.length > 0 && (
+                          <ul className="date-comments-list" aria-label={`Comments for ${claim.title}`}>
+                            {comments.map((cmt) => {
+                              const when = cmt.createdAt
+                                ? new Date(cmt.createdAt).toLocaleString([], {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                  })
+                                : '';
+                              return (
+                                <li key={cmt.id} className="date-comment-item">
+                                  <div className="date-comment-meta">
+                                    <strong>{cmt.author}</strong>
+                                    {when && <time dateTime={cmt.createdAt}>{when}</time>}
+                                  </div>
+                                  <p>{cmt.text}</p>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+
+                        <form
+                          className="date-comment-form"
+                          onSubmit={(e) => handleCommentSubmit(e, claim.id)}
+                        >
+                          <label htmlFor={inputId} className="date-comment-label">
+                            Add a comment on this date
+                          </label>
+                          <div className="date-comment-row">
+                            <input
+                              id={inputId}
+                              name="comment"
+                              type="text"
+                              className="wish-input date-comment-input"
+                              value={commentDrafts[claim.id] || ''}
+                              onChange={(e) =>
+                                setCommentDrafts((prev) => ({
+                                  ...prev,
+                                  [claim.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Write a note, day, or idea..."
+                              maxLength={240}
+                              enterKeyHint="send"
+                              required
+                            />
+                            <button
+                              type="submit"
+                              className="glass-btn glass-btn--subtle date-comment-btn"
+                              disabled={isSaving}
+                            >
+                              <MessageSquarePlus size={14} aria-hidden="true" />
+                              <span>{isSaving ? 'Saving...' : 'Comment'}</span>
+                            </button>
+                          </div>
+                        </form>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
 
           <div className="coupons-shelf">
@@ -260,21 +422,29 @@ export function VaultPage({
             <ul className="coupons-list">
               {coupons.map((c) => {
                 const claimed = redeemedCoupons.includes(c.id);
+                const couponClaim = findClaim('coupon', c.id);
                 return (
-                  <li key={c.id} className="coupon-row">
-                    <div>
-                      <strong>{c.title}</strong>
-                      <p>{c.message}</p>
+                  <li key={c.id} className="coupon-row coupon-row--stacked">
+                    <div className="coupon-row-main">
+                      <div>
+                        <strong>{c.title}</strong>
+                        <p>{c.message}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`glass-btn ${claimed ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
+                        onClick={() => onRedeemCoupon(c.id)}
+                        aria-pressed={claimed}
+                      >
+                        <Check size={14} aria-hidden="true" />
+                        <span>{claimed ? 'Claimed ♥' : 'Claim'}</span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className={`glass-btn ${claimed ? 'glass-btn--subtle' : 'glass-btn--gold'}`}
-                      onClick={() => onRedeemCoupon(c.id)}
-                      aria-pressed={claimed}
-                    >
-                      <Check size={14} aria-hidden="true" />
-                      <span>{claimed ? 'Claimed ♥' : 'Claim'}</span>
-                    </button>
+                    <ClaimStatusBox
+                      claim={couponClaim}
+                      isClaimed={claimed}
+                      senderName={senderShortName}
+                    />
                   </li>
                 );
               })}

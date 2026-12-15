@@ -415,17 +415,17 @@ export function createStarfield(zodiacConfig) {
   const capGroup = new THREE.Group();
   const zBack = -10.2;
   const capStars = {
-    algedi: new THREE.Vector3(-2.65, 4.15, zBack),
-    dabih: new THREE.Vector3(-2.25, 3.65, zBack),
-    beta2: new THREE.Vector3(-2.85, 3.35, zBack),
-    psi: new THREE.Vector3(-1.55, 2.55, zBack),
-    omega: new THREE.Vector3(-0.75, 2.05, zBack),
-    zeta: new THREE.Vector3(0.45, 2.15, zBack),
-    epsilon: new THREE.Vector3(1.35, 2.6, zBack),
-    deneb: new THREE.Vector3(2.45, 3.72, zBack), // Deneb Algedi (brightest tail star)
-    nashira: new THREE.Vector3(1.92, 3.45, zBack),
-    iota: new THREE.Vector3(0.85, 3.25, zBack),
-    theta: new THREE.Vector3(-0.35, 3.35, zBack),
+    algedi: new THREE.Vector3(-2.65, 5.3, zBack),
+    dabih: new THREE.Vector3(-2.25, 4.8, zBack),
+    beta2: new THREE.Vector3(-2.85, 4.5, zBack),
+    psi: new THREE.Vector3(-1.55, 3.7, zBack),
+    omega: new THREE.Vector3(-0.75, 3.2, zBack),
+    zeta: new THREE.Vector3(0.45, 3.3, zBack),
+    epsilon: new THREE.Vector3(1.35, 3.75, zBack),
+    deneb: new THREE.Vector3(2.45, 4.87, zBack), // Deneb Algedi (brightest tail star)
+    nashira: new THREE.Vector3(1.92, 4.6, zBack),
+    iota: new THREE.Vector3(0.85, 4.4, zBack),
+    theta: new THREE.Vector3(-0.35, 4.5, zBack),
   };
 
   const capLinePoints = [
@@ -490,7 +490,7 @@ export function createStarfield(zodiacConfig) {
       depthWrite: false,
     })
   );
-  capBadge.position.set(0.05, 1.38, zBack);
+  capBadge.position.set(0.05, 2.68, zBack);
   capBadge.scale.set(3.2, 0.92, 1);
   capGroup.add(capBadge);
 
@@ -499,7 +499,7 @@ export function createStarfield(zodiacConfig) {
     new THREE.PlaneGeometry(6.2, 3.4),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  capHitPlane.position.set(-0.1, 2.95, zBack + 0.1);
+  capHitPlane.position.set(-0.1, 4.1, zBack + 0.1);
   capHitPlane.userData = { interactiveType: 'zodiac', payload: zodiacConfig };
   capGroup.add(capHitPlane);
 
@@ -700,13 +700,14 @@ export function createMemoryOrbit(memories) {
  * Concept C: Hollow beveled 3D Gift Box with satin TubeGeometry bow, warm inner glow,
  * rising shimmer motes, and floating crystal-bubble treasure gifts (hearts & star charms)!
  */
-export function createGiftBoxAndCapsules(capsules) {
+export function createGiftBoxAndCapsules() {
   const group = new THREE.Group();
   const glowTex = createGlowTexture('#ffffff', 'rgba(255,255,255,0)');
 
   const boxRoot = new THREE.Group();
-  boxRoot.position.set(2.05, 0.15, 0.95);
-  boxRoot.rotation.y = -0.45;
+  boxRoot.position.set(1.18, 0.08, 1.48);
+  boxRoot.scale.setScalar(0.82);
+  boxRoot.rotation.y = -0.42;
 
   const velvetMat = new THREE.MeshPhysicalMaterial({
     color: '#be185d',
@@ -778,7 +779,7 @@ export function createGiftBoxAndCapsules(capsules) {
       blending: THREE.AdditiveBlending,
     })
   );
-  boxAura.scale.set(1.35, 1.35, 1);
+  boxAura.scale.set(0.95, 0.95, 1);
   boxAura.position.y = 0.72;
   boxRoot.add(boxAura);
 
@@ -881,132 +882,22 @@ export function createGiftBoxAndCapsules(capsules) {
 
   group.add(boxRoot);
 
-  // --- Sculpted Gift Treasures inside Iridescent Crystal Bubbles ---
-  const heartGeo = new THREE.ExtrudeGeometry(createHeartShape(0.14), {
-    depth: 0.065,
-    bevelEnabled: true,
-    bevelThickness: 0.022,
-    bevelSize: 0.02,
-    bevelSegments: 3,
-  });
-  heartGeo.center();
-
-  const charmStarGeo = new THREE.ExtrudeGeometry(createStarShape(0.16, 0.072, 5), {
-    depth: 0.055,
-    bevelEnabled: true,
-    bevelThickness: 0.02,
-    bevelSize: 0.018,
-    bevelSegments: 3,
-  });
-  charmStarGeo.center();
-
-  const bubbleMat = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff',
-    roughness: 0.06,
-    metalness: 0.04,
-    transparent: true,
-    opacity: 0.3,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    iridescence: 0.75,
-    depthWrite: false,
-  });
-
-  const orbsGroup = new THREE.Group();
-  const orbItems = [];
-  capsules.forEach((cap, idx) => {
-    const holder = new THREE.Group();
-    const isCoupon = cap.kind === 'coupon';
-
-    const innerCharm = new THREE.Mesh(
-      isCoupon ? charmStarGeo : heartGeo,
-      new THREE.MeshPhysicalMaterial({
-        color: cap.color || '#f472b6',
-        emissive: cap.color || '#f472b6',
-        emissiveIntensity: 0.56,
-        roughness: 0.16,
-        metalness: isCoupon ? 0.65 : 0.25,
-        clearcoat: 0.7,
-      })
-    );
-    innerCharm.userData = { interactiveType: 'capsule', payload: cap };
-    holder.add(innerCharm);
-
-    const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 24), bubbleMat);
-    bubble.userData = { interactiveType: 'capsule', payload: cap };
-    holder.add(bubble);
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.35, 0.016, 10, 36),
-      new THREE.MeshStandardMaterial({
-        color: '#fef08a',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.42,
-        metalness: 0.85,
-        roughness: 0.2,
-      })
-    );
-    ring.rotation.x = Math.PI / 2.4;
-    ring.userData = { interactiveType: 'capsule', payload: cap };
-    holder.add(ring);
-
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTex,
-        color: cap.color || '#f472b6',
-        transparent: true,
-        opacity: 0.58,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    sprite.scale.set(1.05, 1.05, 1);
-    sprite.userData = { interactiveType: 'capsule', payload: cap };
-    holder.add(sprite);
-
-    const hitSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 12, 12),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitSphere.userData = { interactiveType: 'capsule', payload: cap };
-    holder.add(hitSphere);
-
-    holder.position.copy(boxRoot.position).add(new THREE.Vector3(0, 0.4, 0));
-    holder.scale.setScalar(0.001);
-    holder.visible = false;
-    orbsGroup.add(holder);
-
-    orbItems.push({
-      holder,
-      innerCharm,
-      ring,
-      idx,
-      angle: (idx / capsules.length) * Math.PI * 2 + 0.4,
-      radius: 2.35 + (idx % 2) * 0.55,
-      yBase: 1.9 + Math.cos(idx * 1.4) * 0.5,
-    });
-  });
-  group.add(orbsGroup);
-
   let isOpen = false;
   let openProgress = 0;
-  let orbitTime = 0;
 
   return {
     group,
     setOpen(open) {
       isOpen = open;
     },
-    update(dt, elapsed, pauseOrbit = false) {
+    update(dt, elapsed) {
       const target = isOpen ? 1 : 0;
       openProgress = THREE.MathUtils.lerp(openProgress, target, dt * 4);
-      if (!pauseOrbit) {
-        orbitTime += dt;
-      }
 
       lidPivot.rotation.x = -openProgress * 1.98;
-      boxRoot.position.y = 0.15 + Math.sin(elapsed * 2) * 0.03;
-      boxGlowLight.intensity = openProgress * 2.4;
-      boxAura.material.opacity = openProgress * 0.65;
+      boxRoot.position.y = 0.08 + Math.sin(elapsed * 2) * 0.025;
+      boxGlowLight.intensity = openProgress * 1.35;
+      boxAura.material.opacity = openProgress * 0.34;
 
       motes.forEach((m, i) => {
         const lift = ((elapsed * 0.5 + i * 0.14) % 1) * 0.95;
@@ -1017,23 +908,6 @@ export function createGiftBoxAndCapsules(capsules) {
         );
         m.sprite.material.opacity = openProgress * (1 - lift / 0.95) * 0.85;
       });
-
-      for (const orb of orbItems) {
-        const scale = Math.max(0.001, openProgress);
-        orb.holder.scale.setScalar(scale);
-        orb.holder.visible = openProgress > 0.02;
-
-        const a = orb.angle - orbitTime * 0.2;
-        const targetPos = new THREE.Vector3(
-          Math.cos(a) * orb.radius,
-          orb.yBase + Math.sin(elapsed * 1.8 + orb.idx) * 0.16,
-          Math.sin(a) * orb.radius
-        );
-        const startPos = boxRoot.position.clone().add(new THREE.Vector3(0, 0.5, 0));
-        orb.holder.position.lerpVectors(startPos, targetPos, openProgress);
-        orb.innerCharm.rotation.y = elapsed * 1.7 + orb.idx;
-        orb.ring.rotation.z = elapsed * 1.2 + orb.idx;
-      }
     },
   };
 }

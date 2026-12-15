@@ -9,6 +9,13 @@ import { useBirthdayAudio } from './utils/useBirthdayAudio';
 import { downloadKeepsakeCard } from './utils/createKeepsakeCard';
 import { downloadSkySnapshot } from './utils/snapSkyPhoto';
 import { notifySender } from './utils/notifySender';
+import {
+  addClaimComment,
+  fetchClaims,
+  resolveApiBaseUrl,
+  submitClaim,
+  subscribeClaimsStream,
+} from './utils/claimsApi';
 import { CountdownBar } from './components/CountdownBar';
 import { WelcomeCurtain } from './components/WelcomeCurtain';
 import { WishOverlay } from './components/WishOverlay';
@@ -16,6 +23,7 @@ import { StoryTourBar } from './components/StoryTourBar';
 import { MemoriesPage } from './components/MemoriesPage';
 import { VaultPage } from './components/VaultPage';
 import { DetailDialog } from './components/DetailDialog';
+import { GiftTray } from './components/GiftTray';
 import { VoiceNotePlayer } from './components/VoiceNotePlayer';
 import './App.css';
 
@@ -23,6 +31,8 @@ const UniverseCanvas = lazy(() => import('./components/UniverseCanvas'));
 const MEMORIES = BIRTHDAY_CONFIG.memories || [];
 const TRACKS = BIRTHDAY_CONFIG.jukeboxTracks || [];
 const DATE_IDEAS = BIRTHDAY_CONFIG.dateIdeas || [];
+const API_BASE_URL = resolveApiBaseUrl(BIRTHDAY_CONFIG.apiBaseUrl);
+const SENDER_SHORT_NAME = BIRTHDAY_CONFIG.senderShortName || 'Papad';
 
 export function App() {
   const { route, navigate } = useHashRoute();
@@ -79,6 +89,14 @@ export function App() {
       return [];
     }
   });
+  const [claimedDates, setClaimedDates] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bu_claimed_dates') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [claims, setClaims] = useState([]);
   const [isVaultUnlocked, setIsVaultUnlocked] = useState(() => {
     try {
       return localStorage.getItem('bu_vault_unlocked') === 'true';
@@ -132,14 +150,28 @@ export function App() {
   const handleBlowComplete = useCallback(() => {
     setCandlesLit(false);
     setFireworksNonce((n) => n + 1);
+    const cleanWish = wishTextRef.current.trim() || '(Silent wish)';
     notifySender({
       webhookUrl: BIRTHDAY_CONFIG.notificationWebhookUrl,
       event: 'birthday_wish_made',
       payload: {
         herName: BIRTHDAY_CONFIG.herName,
-        wish: wishTextRef.current.trim() || '(Silent wish)',
+        wish: cleanWish,
       },
     });
+    submitClaim(API_BASE_URL, {
+      type: 'wish',
+      itemId: 'birthday-wish',
+      title: 'Birthday Wish',
+      description: cleanWish,
+      herName: BIRTHDAY_CONFIG.herName,
+    })
+      .then((res) => {
+        if (res?.claim) {
+          setClaims((prev) => [res.claim, ...prev.filter((c) => c.id !== res.claim.id)]);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const {
@@ -178,6 +210,69 @@ export function App() {
       playCelebrationFanfare();
     }
   }, [fireworksNonce, playCelebrationFanfare]);
+
+  const syncLocalClaimsFromServer = useCallback((serverClaims) => {
+    const couponIds = serverClaims.filter((c) => c.type === 'coupon').map((c) => c.itemId);
+    const dateIds = serverClaims.filter((c) => c.type === 'date').map((c) => c.itemId);
+
+    if (couponIds.length > 0) {
+      setRedeemedCoupons((prev) => Array.from(new Set([...prev, ...couponIds])));
+    }
+    if (dateIds.length > 0) {
+      setClaimedDates((prev) => Array.from(new Set([...prev, ...dateIds])));
+    }
+  }, []);
+
+  const upsertClaimRecord = useCallback(
+    (incoming) => {
+      setClaims((prev) => {
+        const exists = prev.some((c) => c.id === incoming.id);
+        return exists
+          ? prev.map((c) => (c.id === incoming.id ? incoming : c))
+          : [incoming, ...prev];
+      });
+      syncLocalClaimsFromServer([incoming]);
+    },
+    [syncLocalClaimsFromServer]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchClaims(API_BASE_URL)
+      .then((data) => {
+        if (!active || !Array.isArray(data?.claims)) return;
+        setClaims(data.claims);
+        syncLocalClaimsFromServer(data.claims);
+      })
+      .catch(() => {
+        // Server is optional during static-only preview
+      });
+
+    const unsubscribe = subscribeClaimsStream(API_BASE_URL, {
+      onSnapshot: (serverClaims) => {
+        if (!active || !Array.isArray(serverClaims)) return;
+        setClaims(serverClaims);
+        syncLocalClaimsFromServer(serverClaims);
+      },
+      onUpsert: (claim) => {
+        if (!active) return;
+        upsertClaimRecord(claim);
+      },
+      onConfirmed: (claim) => {
+        if (!active) return;
+        upsertClaimRecord(claim);
+        playSparkleChime();
+        showToast(
+          `${claim.confirmation?.senderName || SENDER_SHORT_NAME} confirmed "${claim.title}" ♥`
+        );
+      },
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [playSparkleChime, showToast, syncLocalClaimsFromServer, upsertClaimRecord]);
 
   // Reset mic/tour state cleanly when switching routes
   const handleNavigate = (targetRoute) => {
@@ -274,8 +369,9 @@ export function App() {
     });
   };
 
-  const handleRedeemCoupon = (id) => {
+  const handleRedeemCoupon = (id, herNote = '') => {
     const isNew = !redeemedCoupons.includes(id);
+    const cleanNote = String(herNote || '').trim();
     setRedeemedCoupons((prev) => {
       const next = prev.includes(id) ? prev : [...prev, id];
       try {
@@ -285,8 +381,9 @@ export function App() {
       }
       return next;
     });
+
+    const coupon = BIRTHDAY_CONFIG.giftCapsules.find((c) => c.id === id);
     if (isNew) {
-      const coupon = BIRTHDAY_CONFIG.giftCapsules.find((c) => c.id === id);
       notifySender({
         webhookUrl: BIRTHDAY_CONFIG.notificationWebhookUrl,
         event: 'coupon_claimed',
@@ -294,10 +391,102 @@ export function App() {
           herName: BIRTHDAY_CONFIG.herName,
           couponId: id,
           couponTitle: coupon?.title || id,
+          herNote: cleanNote,
         },
       });
     }
+
+    if (isNew || cleanNote) {
+      submitClaim(API_BASE_URL, {
+        type: 'coupon',
+        itemId: id,
+        title: coupon?.title || id,
+        description: coupon?.message || '',
+        herName: BIRTHDAY_CONFIG.herName,
+        herNote: cleanNote,
+      })
+        .then((res) => {
+          if (res?.claim) upsertClaimRecord(res.claim);
+        })
+        .catch(() => {});
+
+      playSparkleChime();
+      showToast(`Ticket claimed! Sent to ${SENDER_SHORT_NAME} on WhatsApp ♥`);
+    }
   };
+
+  const handleClaimDateIdea = (dateItem, herNote = '') => {
+    if (!dateItem) return;
+    const isNew = !claimedDates.includes(dateItem.id);
+    const cleanNote = String(herNote || '').trim();
+
+    setClaimedDates((prev) => {
+      const next = prev.includes(dateItem.id) ? prev : [...prev, dateItem.id];
+      try {
+        localStorage.setItem('bu_claimed_dates', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+
+    if (isNew) {
+      notifySender({
+        webhookUrl: BIRTHDAY_CONFIG.notificationWebhookUrl,
+        event: 'date_claimed',
+        payload: {
+          herName: BIRTHDAY_CONFIG.herName,
+          dateId: dateItem.id,
+          dateTitle: dateItem.title,
+          herNote: cleanNote,
+        },
+      });
+    }
+
+    const missingFromServer = !claims.some(
+      (c) => c.type === 'date' && c.itemId === dateItem.id
+    );
+    if (isNew || cleanNote || missingFromServer) {
+      submitClaim(API_BASE_URL, {
+        type: 'date',
+        itemId: dateItem.id,
+        title: dateItem.title,
+        description: dateItem.note || '',
+        herName: BIRTHDAY_CONFIG.herName,
+        herNote: cleanNote,
+      })
+        .then((res) => {
+          if (res?.claim) upsertClaimRecord(res.claim);
+        })
+        .catch(() => {});
+
+      playSparkleChime();
+      showToast(`Date locked in! Sent to ${SENDER_SHORT_NAME} on WhatsApp ♥`);
+    }
+  };
+
+  const handleAddClaimComment = useCallback(
+    async (claimId, text) => {
+      const cleanText = String(text || '').trim();
+      if (!claimId || !cleanText) return false;
+      try {
+        const res = await addClaimComment(API_BASE_URL, claimId, {
+          text: cleanText,
+          author: BIRTHDAY_CONFIG.herName,
+        });
+        if (res?.claim) {
+          upsertClaimRecord(res.claim);
+          playSparkleChime();
+          showToast('Comment added to your date ♥');
+          return true;
+        }
+      } catch {
+        showToast('Could not save comment right now. Please try again.');
+      }
+      return false;
+    },
+    [playSparkleChime, showToast, upsertClaimRecord]
+  );
 
   const handleUnlockVault = () => {
     setIsVaultUnlocked(true);
@@ -307,6 +496,17 @@ export function App() {
     } catch {
       // Ignore storage errors
     }
+    submitClaim(API_BASE_URL, {
+      type: 'vault',
+      itemId: BIRTHDAY_CONFIG.secretVault.unlockedCouponCode,
+      title: BIRTHDAY_CONFIG.secretVault.unlockedTitle,
+      description: BIRTHDAY_CONFIG.secretVault.unlockedMessage,
+      herName: BIRTHDAY_CONFIG.herName,
+    })
+      .then((res) => {
+        if (res?.claim) upsertClaimRecord(res.claim);
+      })
+      .catch(() => {});
     showToast('Secret Star Vault unlocked!');
   };
 
@@ -332,6 +532,17 @@ export function App() {
     setIsStoryAutoPlaying(true);
     playSparkleChime();
   };
+
+  const handleToggleGift = useCallback(() => {
+    setIsGiftOpen((open) => {
+      const next = !open;
+      if (next) playUnboxChime();
+      showToast(
+        next ? 'Gift opened! Tap any card below.' : 'Gift box closed gently.'
+      );
+      return next;
+    });
+  }, [playUnboxChime, showToast]);
 
   const handleStepStoryTour = (delta) => {
     if (MEMORIES.length === 0) return;
@@ -372,18 +583,7 @@ export function App() {
           onSelectDateJar={() => pickRandomDateIdea(true)}
           onModelProgress={setModelProgress}
           onRegisterSnap={registerSnap}
-          onToggleGift={() => {
-            setIsGiftOpen((open) => {
-              const next = !open;
-              if (next) playUnboxChime();
-              showToast(
-                next
-                  ? 'Gift unboxed! Tap the glowing crystal treasures orbiting the sky.'
-                  : 'Gift box closed gently.'
-              );
-              return next;
-            });
-          }}
+          onToggleGift={handleToggleGift}
           onAvatarTap={() => {
             playSparkleChime();
             const compliments = BIRTHDAY_CONFIG.avatarCompliments || [
@@ -517,15 +717,20 @@ export function App() {
                   openedIds={openedLetters}
                   onMarkOpened={handleMarkLetterOpened}
                   senderName={BIRTHDAY_CONFIG.senderName}
+                  senderShortName={SENDER_SHORT_NAME}
                   secretVault={BIRTHDAY_CONFIG.secretVault}
                   isVaultUnlocked={isVaultUnlocked}
                   onUnlockVault={handleUnlockVault}
                   dateIdeas={DATE_IDEAS}
                   drawnDateIdea={drawnDateIdea}
+                  claimedDates={claimedDates}
                   onDrawDateIdea={() => pickRandomDateIdea(false)}
+                  onClaimDateIdea={handleClaimDateIdea}
+                  onAddClaimComment={handleAddClaimComment}
                   capsules={BIRTHDAY_CONFIG.giftCapsules}
                   redeemedCoupons={redeemedCoupons}
                   onRedeemCoupon={handleRedeemCoupon}
+                  claims={claims}
                   onVoiceNotePlay={pauseSong}
                 />
               )}
@@ -557,26 +762,27 @@ export function App() {
                     </div>
                   )}
 
+                  <GiftTray
+                    capsules={BIRTHDAY_CONFIG.giftCapsules}
+                    isOpen={isGiftOpen}
+                    redeemedCoupons={redeemedCoupons}
+                    onSelectCapsule={(item) => {
+                      playSparkleChime();
+                      setDetailSelection({ type: 'capsule', item });
+                    }}
+                    onClose={() => setIsGiftOpen(false)}
+                  />
+
                   <div className="home-stage-pills">
                     <button
                       type="button"
                       className={`glass-btn ${isGiftOpen ? 'glass-btn--gold' : 'glass-btn--subtle'}`}
-                      onClick={() => {
-                        setIsGiftOpen((open) => {
-                          const next = !open;
-                          if (next) playUnboxChime();
-                          showToast(
-                            next
-                              ? 'Gift unboxed! Tap the glowing orbs orbiting the sky.'
-                              : 'Gift box closed gently.'
-                          );
-                          return next;
-                        });
-                      }}
-                      aria-pressed={isGiftOpen}
+                      onClick={handleToggleGift}
+                      aria-expanded={isGiftOpen}
+                      aria-controls="universe-gift-tray"
                     >
                       <Gift size={16} aria-hidden="true" />
-                      <span>{isGiftOpen ? 'Orbs Released' : 'Unbox Gift'}</span>
+                      <span>{isGiftOpen ? 'Close Gift' : 'Open Gift'}</span>
                     </button>
                   </div>
                 </div>
@@ -617,7 +823,11 @@ export function App() {
         selection={detailSelection}
         onClose={() => setDetailSelection(null)}
         redeemedCoupons={redeemedCoupons}
+        claimedDates={claimedDates}
+        claims={claims}
+        senderShortName={SENDER_SHORT_NAME}
         onRedeemCoupon={handleRedeemCoupon}
+        onClaimDateIdea={handleClaimDateIdea}
         onDrawAnotherDate={() => pickRandomDateIdea(true)}
         onVoiceNotePlay={pauseSong}
         memoryIndex={activeMemoryIndex}

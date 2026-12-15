@@ -1,0 +1,6 @@
+{
+  "watch": ["index.js", "store.js", "whatsapp.js", "setupPage.js", ".env"],
+  "ignore": ["auth_info/**", "data/**"],
+  "ext": "js,json,env",
+  "exec": "node index.js"
+}

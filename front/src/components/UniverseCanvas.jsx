@@ -19,10 +19,31 @@ import {
   createStarfield,
 } from '../three/createUniverseProps';
 
-const UNIVERSE_CAMERA_POS = new THREE.Vector3(0, 2.35, 6.8);
-const UNIVERSE_TARGET_POS = new THREE.Vector3(0, 1.05, 0);
 const WISH_CAMERA_POS = new THREE.Vector3(0, 1.68, 5.15);
 const WISH_TARGET_POS = new THREE.Vector3(0, 0.28, 2.15);
+
+/**
+ * Pulls the camera back on narrow portrait viewports so Vanshika, her pedestal,
+ * the Gift Box, and Capricorn stay framed without horizontal clipping.
+ */
+function getUniverseFraming(width, height) {
+  const aspect = height > 0 ? width / height : 1;
+  if (aspect >= 1) {
+    return {
+      cameraPos: new THREE.Vector3(0, 2.35, 6.8),
+      targetPos: new THREE.Vector3(0, 1.05, 0),
+    };
+  }
+  const t = THREE.MathUtils.clamp((1 - aspect) / 0.56, 0, 1);
+  return {
+    cameraPos: new THREE.Vector3(
+      0,
+      THREE.MathUtils.lerp(2.35, 2.65, t),
+      THREE.MathUtils.lerp(6.8, 9.8, t)
+    ),
+    targetPos: new THREE.Vector3(0, THREE.MathUtils.lerp(1.05, 0.95, t), 0),
+  };
+}
 
 export function UniverseCanvas({
   config,
@@ -123,8 +144,9 @@ export function UniverseCanvas({
     scene.background = new THREE.Color('#090717');
     scene.fog = new THREE.FogExp2('#090717', 0.024);
 
+    const initialFraming = getUniverseFraming(width, height);
     const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 120);
-    camera.position.copy(UNIVERSE_CAMERA_POS);
+    camera.position.copy(initialFraming.cameraPos);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -169,7 +191,7 @@ export function UniverseCanvas({
     controls.maxDistance = 11.5;
     controls.maxPolarAngle = Math.PI * 0.58;
     controls.minPolarAngle = Math.PI * 0.22;
-    controls.target.copy(UNIVERSE_TARGET_POS);
+    controls.target.copy(initialFraming.targetPos);
 
     // Romantic multi-point lighting with soft shadows
     const ambient = new THREE.AmbientLight('#c4b5fd', 0.58);
@@ -237,8 +259,8 @@ export function UniverseCanvas({
     let hoveredType = null;
 
     // Smooth camera transition state (yields immediately if user starts orbiting)
-    let cameraGoalPos = UNIVERSE_CAMERA_POS.clone();
-    let targetGoalPos = UNIVERSE_TARGET_POS.clone();
+    let cameraGoalPos = initialFraming.cameraPos.clone();
+    let targetGoalPos = initialFraming.targetPos.clone();
     let isCameraLerping = false;
 
     const cancelCameraLerp = () => {
@@ -336,6 +358,16 @@ export function UniverseCanvas({
       renderer.setSize(w, h);
       composer.setSize(w, h);
       bloomPass.resolution.set(w, h);
+
+      if (!stateRef.current.isWishMode && stateRef.current.storyIndex < 0) {
+        const framing = getUniverseFraming(w, h);
+        cameraGoalPos.copy(framing.cameraPos);
+        targetGoalPos.copy(framing.targetPos);
+        if (!isCameraLerping) {
+          camera.position.copy(framing.cameraPos);
+          controls.target.copy(framing.targetPos);
+        }
+      }
     };
     window.addEventListener('resize', handleResize);
 
@@ -356,8 +388,17 @@ export function UniverseCanvas({
       // Smoothly transition camera & ambient candlelight when switching into Make a Wish or Story Tour mode
       if (s.isWishMode !== wasWishMode) {
         wasWishMode = s.isWishMode;
-        cameraGoalPos = (s.isWishMode ? WISH_CAMERA_POS : UNIVERSE_CAMERA_POS).clone();
-        targetGoalPos = (s.isWishMode ? WISH_TARGET_POS : UNIVERSE_TARGET_POS).clone();
+        if (s.isWishMode) {
+          cameraGoalPos = WISH_CAMERA_POS.clone();
+          targetGoalPos = WISH_TARGET_POS.clone();
+        } else {
+          const framing = getUniverseFraming(
+            container.clientWidth || window.innerWidth,
+            container.clientHeight || window.innerHeight
+          );
+          cameraGoalPos = framing.cameraPos.clone();
+          targetGoalPos = framing.targetPos.clone();
+        }
         isCameraLerping = true;
       } else if (!s.isWishMode && s.storyIndex !== prevStoryIndex) {
         prevStoryIndex = s.storyIndex;
@@ -373,8 +414,12 @@ export function UniverseCanvas({
             isCameraLerping = true;
           }
         } else {
-          cameraGoalPos = UNIVERSE_CAMERA_POS.clone();
-          targetGoalPos = UNIVERSE_TARGET_POS.clone();
+          const framing = getUniverseFraming(
+            container.clientWidth || window.innerWidth,
+            container.clientHeight || window.innerHeight
+          );
+          cameraGoalPos = framing.cameraPos.clone();
+          targetGoalPos = framing.targetPos.clone();
           isCameraLerping = true;
         }
       }
@@ -409,10 +454,12 @@ export function UniverseCanvas({
       cake.setSliced?.(Boolean(s.isCakeSliced));
       bouquet.setVisible(Boolean(s.showBouquet));
 
-      // Keep stage clutter-free on secondary routes (vault/memories) while starfield keeps shimmering
+      // Keep stage clutter-free on home view; show Polaroids only during Guided Story Tour
       const showMainProps = !s.isBackdropDimmed;
-      giftSystem.group.visible = showMainProps;
-      dateJar.group.visible = showMainProps && !s.isWishMode;
+      const isTourActive = !s.isWishMode && s.storyIndex >= 0;
+      giftSystem.group.visible = showMainProps && !s.isWishMode;
+      dateJar.group.visible = false;
+      memories.group.visible = isTourActive;
       avatar.group.visible = !s.isBackdropDimmed;
 
       const pauseOrbit =

@@ -1,5 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build & cache outputs
+dist/
+dist-ssr/
+.vite/
+*.local
+
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,15 +16,18 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Local environment & runtime data
+.env
+.env.*
+!.env.example
+server/auth_info/
+server/data/
 
-# Editor directories and files
+# Local tooling & editors
+.superpowers/
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
