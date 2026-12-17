@@ -184,6 +184,7 @@ export function UniverseCanvas({
     composer.addPass(outputPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
@@ -248,7 +249,17 @@ export function UniverseCanvas({
 
     const captureSkyDataUrl = () => {
       composer.render();
-      return renderer.domElement.toDataURL('image/png');
+      const source = renderer.domElement;
+      const preview = document.createElement('canvas');
+      const scale = Math.min(1, 960 / Math.max(source.width, source.height));
+      preview.width = Math.max(1, Math.round(source.width * scale));
+      preview.height = Math.max(1, Math.round(source.height * scale));
+      const context = preview.getContext('2d');
+      context?.drawImage(source, 0, 0, preview.width, preview.height);
+      return {
+        dataUrl: source.toDataURL('image/png'),
+        scrapbookSky: context ? preview.toDataURL('image/jpeg', 0.86) : '',
+      };
     };
     registerSnapRef.current?.(captureSkyDataUrl);
 
@@ -384,6 +395,8 @@ export function UniverseCanvas({
       elapsed += dt;
 
       const s = stateRef.current;
+      const reduceMotion = motionPreference.matches;
+      controls.enableDamping = !reduceMotion;
 
       // Smoothly transition camera & ambient candlelight when switching into Make a Wish or Story Tour mode
       if (s.isWishMode !== wasWishMode) {
@@ -391,6 +404,10 @@ export function UniverseCanvas({
         if (s.isWishMode) {
           cameraGoalPos = WISH_CAMERA_POS.clone();
           targetGoalPos = WISH_TARGET_POS.clone();
+          if (container.clientWidth < 640) {
+            cameraGoalPos.z += 0.8;
+            targetGoalPos.y -= 0.45;
+          }
         } else {
           const framing = getUniverseFraming(
             container.clientWidth || window.innerWidth,
@@ -425,7 +442,7 @@ export function UniverseCanvas({
       }
 
       if (isCameraLerping) {
-        const lerpAlpha = 1 - Math.exp(-dt * 4.5);
+        const lerpAlpha = reduceMotion ? 1 : 1 - Math.exp(-dt * 4.5);
         camera.position.lerp(cameraGoalPos, lerpAlpha);
         controls.target.lerp(targetGoalPos, lerpAlpha);
         if (
@@ -464,10 +481,12 @@ export function UniverseCanvas({
 
       const pauseOrbit =
         hoveredType === 'memory' || hoveredType === 'capsule' || s.storyIndex >= 0;
-      nebula.update(dt, elapsed);
-      starfield.update(dt, elapsed);
-      atmosphere.update(dt, elapsed);
-      avatar.update(dt, elapsed, pointerNdc);
+      if (!reduceMotion) {
+        nebula.update(dt, elapsed);
+        starfield.update(dt, elapsed);
+        atmosphere.update(dt, elapsed);
+        avatar.update(dt, elapsed, pointerNdc);
+      }
       memories.update(dt, elapsed, camera.position, pauseOrbit, s.isWishMode || s.isBackdropDimmed);
       giftSystem.update(dt, elapsed, pauseOrbit);
       dateJar.update(dt, elapsed);
@@ -503,7 +522,7 @@ export function UniverseCanvas({
   }, [config]);
 
   useEffect(() => {
-    if (fireworksNonce > 0 && sceneApiRef.current) {
+    if (fireworksNonce > 0 && sceneApiRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       sceneApiRef.current.fx.spawnFireworks(stateRef.current.wishText);
       sceneApiRef.current.avatar.triggerCelebrate?.();
       sceneApiRef.current.atmosphere?.boostBurst();
@@ -511,7 +530,7 @@ export function UniverseCanvas({
   }, [fireworksNonce]);
 
   useEffect(() => {
-    if (isCakeSliced && sceneApiRef.current) {
+    if (isCakeSliced && sceneApiRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       sceneApiRef.current.fx.spawnCakeSparklers?.();
       sceneApiRef.current.atmosphere?.boostBurst();
     }

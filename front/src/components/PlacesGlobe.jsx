@@ -38,10 +38,10 @@ export function PlacesGlobe({ places, selectedPlaceId, onSelectPlace }) {
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     controls.enableDamping = true;
     controls.enablePan = false;
     controls.enableZoom = false;
-    controls.autoRotate = true;
     controls.autoRotateSpeed = 0.65;
 
     scene.add(new THREE.AmbientLight('#ddd6fe', 0.9));
@@ -181,11 +181,16 @@ export function PlacesGlobe({ places, selectedPlaceId, onSelectPlace }) {
     const animate = (now) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
-      elapsed += dt;
+      const reduceMotion = motionPreference.matches;
+      controls.autoRotate = !reduceMotion;
+      controls.enableDamping = !reduceMotion;
+      if (!reduceMotion) elapsed += dt;
 
       pinMeshes.forEach(({ head, place }, idx) => {
         const isSelected = place.id === selectedPlaceId;
-        const pulse = isSelected ? 1.35 + Math.sin(elapsed * 5) * 0.15 : 1 + Math.sin(elapsed * 2.5 + idx) * 0.08;
+        const pulse = reduceMotion
+          ? (isSelected ? 1.35 : 1)
+          : (isSelected ? 1.35 + Math.sin(elapsed * 5) * 0.15 : 1 + Math.sin(elapsed * 2.5 + idx) * 0.08);
         head.scale.setScalar(pulse);
       });
 

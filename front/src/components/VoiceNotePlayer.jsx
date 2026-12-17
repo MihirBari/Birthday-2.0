@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Mic, Pause, Play, Volume2 } from 'lucide-react';
+import { AudioMutedContext } from '../utils/audioMutedContext';
 
 function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -9,11 +10,13 @@ function formatTime(sec) {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
-function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant = 'dark' }) {
+function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant = 'dark', autoPlayDelay }) {
   const playerId = useId();
   const sliderId = useId();
   const audioRef = useRef(null);
   const sliderRef = useRef(null);
+  const autoPlayTimerRef = useRef(null);
+  const isMuted = useContext(AudioMutedContext);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -50,13 +53,21 @@ function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant 
     };
   }, [playerId]);
 
+  useEffect(() => {
+    if (autoPlayDelay == null) return undefined;
+    autoPlayTimerRef.current = window.setTimeout(() => {
+      const audio = audioRef.current;
+      if (audio && !audio.muted) audio.play().catch(() => {});
+    }, autoPlayDelay);
+    return () => window.clearTimeout(autoPlayTimerRef.current);
+  }, [autoPlayDelay]);
+
   const togglePlayback = () => {
+    window.clearTimeout(autoPlayTimerRef.current);
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
       setErrorMsg('');
-      window.dispatchEvent(new CustomEvent('bu:voice-play', { detail: playerId }));
-      onPlayStart?.();
       audio.play().catch(() => {
         setErrorMsg('Unable to play this voice note.');
       });
@@ -85,10 +96,13 @@ function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant 
       <audio
         ref={audioRef}
         src={src}
+        muted={isMuted}
         preload="metadata"
         onPlay={() => {
           setErrorMsg('');
           setIsPlaying(true);
+          window.dispatchEvent(new CustomEvent('bu:voice-play', { detail: playerId }));
+          onPlayStart?.();
         }}
         onPause={() => {
           setIsPlaying(false);
@@ -107,6 +121,7 @@ function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant 
         onError={() => {
           setIsPlaying(false);
           setErrorMsg('Voice note audio file could not be loaded.');
+          window.dispatchEvent(new CustomEvent('bu:voice-stop', { detail: playerId }));
         }}
       />
 
@@ -125,6 +140,7 @@ function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant 
           type="button"
           className={`voice-play-btn ${isPlaying ? 'is-playing' : ''}`}
           onClick={togglePlayback}
+          disabled={isMuted && !isPlaying}
           aria-label={isPlaying ? `Pause ${label}` : `Play ${label}`}
         >
           {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
@@ -171,7 +187,7 @@ function VoiceNotePlayerInner({ src, label = 'Voice Note', onPlayStart, variant 
  * Accessible voice-note player with native range scrubber, live time readout,
  * and automatic coordination so only one voice note / song plays at a time.
  */
-export function VoiceNotePlayer({ src, label = 'Voice Note', onPlayStart, variant = 'dark' }) {
+export function VoiceNotePlayer({ src, label = 'Voice Note', onPlayStart, variant = 'dark', autoPlayDelay }) {
   if (!src) return null;
   return (
     <VoiceNotePlayerInner
@@ -180,6 +196,7 @@ export function VoiceNotePlayer({ src, label = 'Voice Note', onPlayStart, varian
       label={label}
       onPlayStart={onPlayStart}
       variant={variant}
+      autoPlayDelay={autoPlayDelay}
     />
   );
 }

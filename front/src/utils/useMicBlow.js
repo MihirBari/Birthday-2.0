@@ -16,6 +16,8 @@ export function useMicBlow({ onBlowComplete, active }) {
   const progressRef = useRef(0);
   const completedRef = useRef(false);
   const holdingRef = useRef(false);
+  const micRequestRef = useRef(0);
+  const micPendingRef = useRef(false);
   const onCompleteRef = useRef(onBlowComplete);
 
   useEffect(() => {
@@ -23,6 +25,8 @@ export function useMicBlow({ onBlowComplete, active }) {
   }, [onBlowComplete]);
 
   const stopAudioTracks = useCallback(() => {
+    micRequestRef.current += 1;
+    micPendingRef.current = false;
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -33,10 +37,9 @@ export function useMicBlow({ onBlowComplete, active }) {
       }
       streamRef.current = null;
     }
-    if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
-    }
+    const context = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (context && context.state !== 'closed') context.close().catch(() => {});
   }, []);
 
   const stopMic = useCallback(() => {
@@ -54,12 +57,12 @@ export function useMicBlow({ onBlowComplete, active }) {
     setMicError('');
   }, []);
 
-  const advanceProgress = useCallback((energy) => {
+  const advanceProgress = useCallback((energy, frameScale) => {
     if (completedRef.current) return;
     if (energy > 38) {
-      progressRef.current = Math.min(100, progressRef.current + (energy / 100) * 3.4);
+      progressRef.current = Math.min(100, progressRef.current + (energy / 100) * 3.4 * frameScale);
     } else {
-      progressRef.current = Math.max(0, progressRef.current - 0.8);
+      progressRef.current = Math.max(0, progressRef.current - 0.8 * frameScale);
     }
     setBlowProgress(Math.round(progressRef.current));
     if (progressRef.current >= 100 && !completedRef.current) {
@@ -70,12 +73,19 @@ export function useMicBlow({ onBlowComplete, active }) {
   }, [stopMic]);
 
   const startMic = useCallback(async () => {
+    if (micPendingRef.current || streamRef.current) return;
     setMicError('');
-    if (!navigator.mediaDevices?.getUserMedia) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!navigator.mediaDevices?.getUserMedia || !AudioContext) {
       setMicError('Microphone is not supported in this browser. Use "Hold to Blow" below!');
       return;
     }
+    const request = ++micRequestRef.current;
+    micPendingRef.current = true;
     try {
+      const ctx = new AudioContext();
+      audioCtxRef.current = ctx;
+      const resumed = ctx.resume().then(() => true, () => false);
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
@@ -83,11 +93,14 @@ export function useMicBlow({ onBlowComplete, active }) {
           autoGainControl: false,
         },
       });
+      if (request !== micRequestRef.current || completedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioCtxRef.current = ctx;
+      const canListen = await resumed;
+      if (request !== micRequestRef.current) return;
+      if (!canListen) throw new Error('Audio context could not start.');
 
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
@@ -98,7 +111,8 @@ export function useMicBlow({ onBlowComplete, active }) {
       const data = new Uint8Array(analyser.frequencyBinCount);
       setIsListening(true);
 
-      const sample = () => {
+      let previousSample = performance.now();
+      const sample = (now) => {
         if (!audioCtxRef.current || completedRef.current) return;
         analyser.getByteFrequencyData(data);
 
@@ -111,30 +125,41 @@ export function useMicBlow({ onBlowComplete, active }) {
         const avg = sum / (bins - 1);
         const normalized = Math.min(100, Math.max(0, Math.round((avg - 14) * 1.65)));
         setBlowLevel(normalized);
-        advanceProgress(normalized);
+        if (!holdingRef.current) advanceProgress(normalized, Math.min(3, (now - previousSample) * 0.06));
+        previousSample = now;
 
-        rafRef.current = requestAnimationFrame(sample);
+        if (!completedRef.current) rafRef.current = requestAnimationFrame(sample);
       };
 
       rafRef.current = requestAnimationFrame(sample);
     } catch {
+      if (request !== micRequestRef.current) return;
+      stopAudioTracks();
       setMicError('Mic permission declined — no problem! Press and hold "Hold to Blow" below.');
       setIsListening(false);
+    } finally {
+      if (request === micRequestRef.current) micPendingRef.current = false;
     }
-  }, [advanceProgress]);
+  }, [advanceProgress, stopAudioTracks]);
 
   // Manual hold-to-blow animation loop
   useEffect(() => {
     if (!active) {
       stopAudioTracks();
-      return undefined;
+      const reset = requestAnimationFrame(() => {
+        setIsListening(false);
+        setBlowLevel(0);
+      });
+      return () => cancelAnimationFrame(reset);
     }
     let id = null;
-    const tick = () => {
+    let previousFrame = performance.now();
+    const tick = (now) => {
       if (holdingRef.current && !completedRef.current) {
         setBlowLevel(88);
-        advanceProgress(88);
+        advanceProgress(88, Math.min(3, (now - previousFrame) * 0.06));
       }
+      previousFrame = now;
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);

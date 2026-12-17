@@ -19,10 +19,12 @@ export function useBirthdayAudio({
   hasEntered = false,
   isWishMode,
   isMicListening,
+  isDuetActive = false,
 }) {
   const audioRef = useRef(null);
   const ambientAudioRef = useRef(null);
   const sfxCtxRef = useRef(null);
+  const sfxOutputRef = useRef(null);
   const fadeRafRef = useRef(null);
   const userPausedRef = useRef(false);
 
@@ -32,7 +34,8 @@ export function useBirthdayAudio({
   const [songError, setSongError] = useState('');
   const [songCurrentTime, setSongCurrentTime] = useState(0);
   const [songDuration, setSongDuration] = useState(0);
-  const [isVoicePlaying, setIsVoicePlaying] = useState(false);
+  const [activeVoiceId, setActiveVoiceId] = useState(null);
+  const isVoicePlaying = activeVoiceId !== null;
 
   const isMutedRef = useRef(isMuted);
   const volumeRef = useRef(songVolume);
@@ -40,6 +43,9 @@ export function useBirthdayAudio({
 
   useEffect(() => {
     isMutedRef.current = isMuted;
+    if (audioRef.current) audioRef.current.muted = isMuted;
+    if (ambientAudioRef.current) ambientAudioRef.current.muted = isMuted;
+    if (sfxOutputRef.current) sfxOutputRef.current.gain.value = isMuted ? 0 : 1;
   }, [isMuted]);
 
   useEffect(() => {
@@ -52,8 +58,10 @@ export function useBirthdayAudio({
 
   // Pause ambient loop whenever a VoiceNotePlayer is playing
   useEffect(() => {
-    const onVoicePlay = () => setIsVoicePlaying(true);
-    const onVoiceStop = () => setIsVoicePlaying(false);
+    const onVoicePlay = (event) => setActiveVoiceId(event.detail);
+    const onVoiceStop = (event) => {
+      setActiveVoiceId((id) => (id === event.detail ? null : id));
+    };
     window.addEventListener('bu:voice-play', onVoicePlay);
     window.addEventListener('bu:voice-stop', onVoiceStop);
     return () => {
@@ -150,6 +158,8 @@ export function useBirthdayAudio({
     if (!AudioCtx) return null;
     if (!sfxCtxRef.current || sfxCtxRef.current.state === 'closed') {
       sfxCtxRef.current = new AudioCtx();
+      sfxOutputRef.current = sfxCtxRef.current.createGain();
+      sfxOutputRef.current.connect(sfxCtxRef.current.destination);
     }
     if (sfxCtxRef.current.state === 'suspended') {
       sfxCtxRef.current.resume().catch(() => {});
@@ -213,7 +223,7 @@ export function useBirthdayAudio({
           gain.gain.exponentialRampToValueAtTime(0.014, now + 0.35);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(sfxOutputRef.current);
           osc.start(now);
           osc.stop(now + 2.15);
         });
@@ -231,7 +241,7 @@ export function useBirthdayAudio({
       gain.gain.exponentialRampToValueAtTime(0.022, now + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(sfxOutputRef.current);
       osc.start(now);
       osc.stop(now + 1.45);
     };
@@ -267,36 +277,37 @@ export function useBirthdayAudio({
   // Mic-ducking: pause/fade song to 0 while microphone is actively listening
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !isWishMode) return;
+    if (!audio || !isWishMode || isDuetActive) return;
 
     if (isMicListening) {
       rampVolume(0, 200, true);
     } else if (!isMuted && !userPausedRef.current) {
       audio.volume = 0;
-      audio
-        .play()
-        .then(() => {
-          rampVolume(songVolume, 450, false);
-        })
-        .catch(() => {});
+      audio.play().catch(() => {});
+      rampVolume(songVolume, 450);
     }
-  }, [isMicListening, isWishMode, isMuted, songVolume, rampVolume]);
+  }, [isMicListening, isWishMode, isDuetActive, isMuted, songVolume, rampVolume]);
 
   // Sync mute & manual volume updates
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || isDuetActive) return;
     if (isMuted) {
       rampVolume(0, 140, false);
     } else if (isWishMode && !isMicListening && !userPausedRef.current) {
       if (audio.paused) {
         audio.volume = 0;
-        audio.play().then(() => rampVolume(songVolume, 220, false)).catch(() => {});
+        audio.play().catch(() => {});
+        rampVolume(songVolume, 220);
       } else {
         rampVolume(songVolume, 140, false);
       }
     }
-  }, [isMuted, songVolume, isWishMode, isMicListening, rampVolume]);
+  }, [isMuted, songVolume, isWishMode, isDuetActive, isMicListening, rampVolume]);
+
+  useEffect(() => {
+    if (isDuetActive) rampVolume(0, 450, true);
+  }, [isDuetActive, rampVolume]);
 
   const togglePlaySong = useCallback(() => {
     const audio = audioRef.current;
@@ -339,7 +350,7 @@ export function useBirthdayAudio({
         gain.gain.exponentialRampToValueAtTime(peakGain, now + idx * stepSec + 0.025);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * stepSec + durationSec);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(sfxOutputRef.current);
         osc.start(now + idx * stepSec);
         osc.stop(now + idx * stepSec + durationSec + 0.02);
       });

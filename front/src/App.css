@@ -283,6 +283,9 @@
 /* --- Make a Wish HUD --- */
 .wish-hud {
   width: min(500px, 100%);
+  max-height: calc(100dvh - 10rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem 1.2rem 1.1rem;
   border-radius: 1.35rem;
   background: linear-gradient(165deg, rgba(24, 16, 48, 0.84), rgba(14, 10, 30, 0.9));
@@ -448,7 +451,7 @@
   width: 100%;
 }
 
-.celebrate-wish-quote {
+.wish-reveal-message {
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -1467,7 +1470,8 @@ input[type='range'].romantic-range::-moz-range-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gift-tray {
+  .gift-tray,
+  .story-tour-card {
     animation: none;
   }
   .gift-tray__card {
@@ -1478,6 +1482,11 @@ input[type='range'].romantic-range::-moz-range-thumb {
 .home-stage-pills {
   display: flex;
   gap: 0.55rem;
+}
+
+.home-primary-action {
+  min-height: 50px;
+  padding-inline: 1.35rem;
 }
 
 .route-nav-dock {
@@ -1542,6 +1551,337 @@ input[type='range'].romantic-range::-moz-range-thumb {
   justify-content: space-between;
   gap: 0.85rem;
   margin-bottom: 1.15rem;
+}
+
+.birthday-duet {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.9rem;
+  background: rgba(244, 114, 182, 0.08);
+}
+
+.birthday-duet h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--gold-accent);
+  font-size: 0.95rem;
+}
+
+.birthday-duet p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.keepsake-editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.keepsake-editor h3 {
+  margin: 0 0 0.25rem;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.55rem;
+}
+
+.keepsake-editor .dialog-intro {
+  margin: 0;
+}
+
+.scrapbook-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 0.8rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.future-letter h3 {
+  color: #ffe4e9;
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+  line-height: 1.1;
+}
+
+.letter-editors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.letter-page-editor {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.8rem;
+  color: #382435;
+  background: #fff6ef;
+  border: 1px solid #e7c2b7;
+  border-radius: 0.9rem;
+}
+
+.letter-page-editor:nth-child(2) {
+  background: #fff2f6;
+  border-color: #e6bed0;
+}
+
+.letter-page-editor:focus-within {
+  outline: 2px solid #f4aecd;
+  outline-offset: 3px;
+}
+
+.letter-page-editor__name {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #d8b2ba;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.letter-page-editor textarea {
+  display: block;
+  width: 100%;
+  padding: 0.18rem 0.15rem 0;
+  border: 0;
+  color: inherit;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.7rem - 1px),
+    rgba(111, 65, 94, 0.13) calc(1.7rem - 1px) 1.7rem
+  );
+  background-origin: content-box;
+  background-attachment: local;
+  font: 1.04rem/1.7rem Georgia, serif;
+  resize: vertical;
+}
+
+.letter-page-editor textarea:focus {
+  outline: none;
+}
+
+.letter-page-editor textarea::placeholder {
+  color: #805569;
+  font-style: italic;
+}
+
+.future-letter__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+}
+
+.chapters-grid li > .glass-btn {
+  margin-top: 0.4rem;
+}
+
+.scrapbook-cover {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 1rem;
+  background: #271736;
+}
+
+.scrapbook-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 290px;
+  object-fit: cover;
+}
+
+.scrapbook-cover__caption {
+  padding: 0.95rem 1.15rem;
+}
+
+.scrapbook-cover__caption h3 {
+  font-size: 1.85rem;
+}
+
+.scrapbook-cover__caption p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.scrapbook-polaroid,
+.keepsake-paper {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid #ead2d4;
+  border-radius: 0.8rem;
+  background: #fff6ef;
+  color: #382435;
+  overflow-wrap: anywhere;
+}
+
+.scrapbook-polaroid__art {
+  display: grid;
+  place-items: center;
+  min-height: 4.5rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--card-accent, #f472b6) 24%, #fff9f6);
+  font-size: 2rem;
+}
+
+.scrapbook-polaroid img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.scrapbook-polaroid__copy {
+  padding: 0.65rem 0.2rem 0.15rem;
+}
+
+.scrapbook-polaroid small {
+  color: #70465a;
+}
+
+.scrapbook-polaroid h4,
+.keepsake-paper h4 {
+  margin: 0.15rem 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.scrapbook-polaroid h4 button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #ba899e;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.scrapbook-polaroid p,
+.keepsake-paper p {
+  margin: 0.4rem 0 0;
+  font: 1rem/1.55 Georgia, serif;
+  white-space: pre-wrap;
+}
+
+.letter-preview {
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.future-letter .letter-preview h3 {
+  color: #382435;
+}
+
+.letter-preview header {
+  padding-bottom: 1rem;
+  text-align: center;
+}
+
+.letter-preview section {
+  padding: 0.9rem 0 0.35rem;
+  border-top: 1px solid #d8b2ba;
+}
+
+.letter-preview section + section {
+  margin-top: 0.8rem;
+}
+
+.keepsake-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.wish-privacy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.wish-privacy label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.65rem;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.wish-privacy label:has(:checked) {
+  border-color: #eeadcd;
+  color: var(--text-main);
+  background: #38213c;
+}
+
+.wish-privacy input {
+  margin: 0;
+  accent-color: #f4aecd;
+}
+
+.hold-to-blow {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sound-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0.4rem;
+}
+
+.sound-toggle[aria-pressed='true'] {
+  color: #ffbfdb;
+  border-color: #c77b9c;
+}
+
+.birthday-duet__transcript summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 0.7rem;
+  color: var(--text-main);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.keepsake-field {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.keepsake-field textarea {
+  padding: 0.7rem 0.8rem;
+  resize: vertical;
+}
+
+.keepsake-action {
+  justify-self: start;
+}
+
+.keepsake-action:disabled {
+  opacity: 0.48;
+  cursor: default;
 }
 
 .route-eyebrow {
@@ -2190,5 +2530,166 @@ input[type='range'].romantic-range::-moz-range-thumb {
     width: 14px;
     height: 14px;
     flex-shrink: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    --phone-top: calc(4.4rem + env(safe-area-inset-top));
+    --phone-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  }
+
+  .top-bar {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    padding: calc(0.5rem + env(safe-area-inset-top)) max(0.55rem, env(safe-area-inset-right)) 0 max(0.55rem, env(safe-area-inset-left));
+  }
+
+  .top-bar-left,
+  .top-bar-right {
+    flex-wrap: nowrap;
+    gap: 0.32rem;
+  }
+
+  .top-bar .jukebox-meta {
+    display: none;
+  }
+
+  .top-bar-left {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .top-bar .together-pill {
+    width: fit-content;
+    padding: 0 0.45rem;
+    border: 0;
+    background: none;
+    font-size: 0.7rem;
+  }
+
+  .jukebox-pill,
+  .snap-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.35rem;
+  }
+
+  .hud-layer {
+    inset: var(--visible-top, 0px) 0 auto;
+    height: var(--visible-height, 100dvh);
+    padding: var(--phone-top) max(0.65rem, env(safe-area-inset-right)) var(--phone-bottom) max(0.65rem, env(safe-area-inset-left));
+    gap: 0.52rem;
+  }
+
+  .route-nav-dock {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: none;
+    width: 100%;
+    padding: 0.23rem;
+    border-radius: 1rem;
+  }
+
+  .route-tab {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0.25rem 0.15rem;
+    gap: 0.15rem;
+    border-radius: 0.76rem;
+    font-size: 0.72rem;
+  }
+
+  .route-panel,
+  .wish-hud,
+  .home-floating-stage,
+  .story-tour-card {
+    min-height: 0;
+    max-height: 100%;
+  }
+
+  .route-panel,
+  .wish-hud {
+    padding: 0.9rem;
+    scroll-padding-block: 1rem;
+  }
+
+  .route-panel {
+    flex: 1;
+  }
+
+  .home-floating-stage {
+    margin: 0;
+  }
+
+  .home-stage-pills {
+    flex: none;
+  }
+
+  .gift-tray {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .wish-hud {
+    max-height: 57%;
+  }
+
+  .wish-hud .icon-close-btn,
+  .voice-play-btn,
+  .segmented-tab,
+  .keepsake-editor .glass-btn,
+  .wish-hud .glass-btn {
+    min-height: 44px;
+  }
+
+  .wish-hud .icon-close-btn,
+  .voice-play-btn {
+    min-width: 44px;
+  }
+
+  .wish-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wish-actions .glass-btn {
+    min-height: 52px;
+    padding-inline: 0.35rem;
+  }
+
+  .wish-input,
+  .keepsake-field textarea {
+    font-size: 1rem;
+  }
+
+  .keepsake-field textarea {
+    border-radius: 0.8rem;
+  }
+
+  .app-shell[data-keyboard-open] .hud-layer {
+    padding-top: max(0.6rem, env(safe-area-inset-top));
+    z-index: 11;
+  }
+
+  .app-shell[data-keyboard-open] .route-nav-dock {
+    display: none;
+  }
+
+  .app-shell[data-keyboard-open] .wish-hud {
+    max-height: 100%;
+  }
+
+  .toast-pill {
+    top: auto;
+    bottom: calc(4.55rem + var(--phone-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jukebox-pill.is-spinning .vinyl-disc {
+    animation: none;
   }
 }

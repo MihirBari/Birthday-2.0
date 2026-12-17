@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 import { ClaimStatusBox } from './ClaimStatusBox';
+import { FutureLetter } from './FutureLetter';
 
 /**
  * Dedicated `/vault` route hosting:
@@ -41,6 +42,8 @@ export function VaultPage({
   onRedeemCoupon,
   claims = [],
   onVoiceNotePlay,
+  futureLetter,
+  herName,
 }) {
   const [tab, setTab] = useState('letters'); // 'letters' | 'quiz' | 'jar'
   const [activeLetter, setActiveLetter] = useState(null);
@@ -133,8 +136,20 @@ export function VaultPage({
             <Ticket size={15} aria-hidden="true" />
             <span>Date Jar &amp; Passes</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'future-letter'}
+            className={`segmented-tab ${tab === 'future-letter' ? 'is-active' : ''}`}
+            onClick={() => setTab('future-letter')}
+          >
+            <Heart size={15} aria-hidden="true" />
+            <span>Our Letter</span>
+          </button>
         </div>
       </div>
+
+      {tab === 'future-letter' && <FutureLetter {...futureLetter} senderName={senderShortName} herName={herName} />}
 
       {tab === 'letters' && (
         activeLetter ? (

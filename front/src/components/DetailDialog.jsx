@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Dices, Gift, Sparkles, Stars, Ticket, X } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 import { ClaimStatusBox } from './ClaimStatusBox';
+import { ScrapbookSaveButton } from './Scrapbook';
 
 export function DetailDialog({
   selection,
@@ -18,6 +19,8 @@ export function DetailDialog({
   memoryCount = 0,
   onPrevMemory,
   onNextMemory,
+  scrapbookMemoryIds,
+  onToggleScrapbookMemory,
 }) {
   const dialogRef = useRef(null);
   const selectionKey = selection ? `${selection.type}:${selection.item?.id || ''}` : '';
@@ -144,6 +147,7 @@ export function DetailDialog({
                 {item.title}
               </h1>
               <p className="detail-copy">{item.caption}</p>
+              <ScrapbookSaveButton memory={item} saved={scrapbookMemoryIds.includes(item.id)} onToggle={onToggleScrapbookMemory} />
               {item.voiceNoteUrl && (
                 <VoiceNotePlayer
                   src={item.voiceNoteUrl}

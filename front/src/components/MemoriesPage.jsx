@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BookOpen, Globe2, MapPin, Play } from 'lucide-react';
+import { BookOpen, GalleryHorizontal, Globe2, MapPin, Play } from 'lucide-react';
 import { PlacesGlobe } from './PlacesGlobe';
+import { Scrapbook, ScrapbookSaveButton } from './Scrapbook';
 
 /**
  * Dedicated `/memories` page housing Polaroid Story Chapters and the "Our Places" 3D Star Globe,
@@ -11,6 +12,9 @@ export function MemoriesPage({
   places,
   onOpenMemory,
   onStartGuidedTour,
+  scrapbook,
+  onToggleScrapbookMemory,
+  herName,
 }) {
   const [tab, setTab] = useState('places'); // 'places' | 'chapters'
   const [selectedPlace, setSelectedPlace] = useState(places[0] || null);
@@ -43,6 +47,16 @@ export function MemoriesPage({
           >
             <BookOpen size={15} aria-hidden="true" />
             <span>Polaroids ({memories.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'scrapbook'}
+            className={`segmented-tab ${tab === 'scrapbook' ? 'is-active' : ''}`}
+            onClick={() => setTab('scrapbook')}
+          >
+            <GalleryHorizontal size={15} aria-hidden="true" />
+            <span>Scrapbook</span>
           </button>
         </div>
       </div>
@@ -84,6 +98,8 @@ export function MemoriesPage({
             )}
           </div>
         </div>
+      ) : tab === 'scrapbook' ? (
+        <Scrapbook {...scrapbook} memories={memories} herName={herName} onOpenMemory={onOpenMemory} onBrowse={() => setTab('chapters')} />
       ) : (
         <div className="chapters-section">
           <div className="chapters-toolbar">
@@ -120,6 +136,11 @@ export function MemoriesPage({
                     <p>{mem.caption}</p>
                   </div>
                 </button>
+                <ScrapbookSaveButton
+                  memory={mem}
+                  saved={scrapbook.draft.memoryIds.includes(mem.id)}
+                  onToggle={onToggleScrapbookMemory}
+                />
               </li>
             ))}
           </ul>

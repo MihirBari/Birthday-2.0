@@ -1,13 +1,16 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Flame, Gift, LockKeyhole, Sparkles, X } from 'lucide-react';
+import { BookOpen, Flame, Gift, Home, LockKeyhole, Sparkles, X } from 'lucide-react';
 import { BIRTHDAY_CONFIG } from './config/birthdayData';
 import { getCountdownState } from './utils/countdown';
 import { getTogetherDuration } from './utils/togetherTimer';
 import { useHashRoute } from './utils/useHashRoute';
 import { useMicBlow } from './utils/useMicBlow';
 import { useBirthdayAudio } from './utils/useBirthdayAudio';
+import { useKeepsakeDraft } from './utils/useKeepsakeDraft';
 import { downloadKeepsakeCard } from './utils/createKeepsakeCard';
 import { downloadSkySnapshot } from './utils/snapSkyPhoto';
+import { AudioMutedContext } from './utils/audioMutedContext';
+import { useMobileViewport } from './utils/useMobileViewport';
 import { notifySender } from './utils/notifySender';
 import {
   addClaimComment,
@@ -33,9 +36,12 @@ const TRACKS = BIRTHDAY_CONFIG.jukeboxTracks || [];
 const DATE_IDEAS = BIRTHDAY_CONFIG.dateIdeas || [];
 const API_BASE_URL = resolveApiBaseUrl(BIRTHDAY_CONFIG.apiBaseUrl);
 const SENDER_SHORT_NAME = BIRTHDAY_CONFIG.senderShortName || 'Papad';
+const EMPTY_SCRAPBOOK = { memoryIds: [], sky: '', note: '' };
 
 export function App() {
   const { route, navigate } = useHashRoute();
+  const shellRef = useRef(null);
+  useMobileViewport(shellRef);
   const [countdown, setCountdown] = useState(() =>
     getCountdownState(BIRTHDAY_CONFIG.birthdayDate, BIRTHDAY_CONFIG.birthdayTime)
   );
@@ -51,11 +57,13 @@ export function App() {
   });
 
   const [isGiftOpen, setIsGiftOpen] = useState(false);
+  const [hasOpenedGift, setHasOpenedGift] = useState(false);
   const [candlesLit, setCandlesLit] = useState(true);
   const [isCakeSliced, setIsCakeSliced] = useState(false);
   const [storyIndex, setStoryIndex] = useState(-1);
   const [isStoryAutoPlaying, setIsStoryAutoPlaying] = useState(false);
   const [wishText, setWishText] = useState('');
+  const [shareWish, setShareWish] = useState(false);
   const [fireworksNonce, setFireworksNonce] = useState(0);
   const [detailSelection, setDetailSelection] = useState(null);
   const [showAvatarVoiceNote, setShowAvatarVoiceNote] = useState(false);
@@ -64,16 +72,13 @@ export function App() {
   const [toastMessage, setToastMessage] = useState('');
   const [trackIdx, setTrackIdx] = useState(1); // Default to Starlight Music Box while browsing cosmos
   const [drawnDateIdea, setDrawnDateIdea] = useState(null);
+  const scrapbook = useKeepsakeDraft('bu_birthday_scrapbook', EMPTY_SCRAPBOOK);
+  const { draft: scrapbookDraft, setDraft: setScrapbookDraft } = scrapbook;
 
   const snapFnRef = useRef(null);
   const registerSnap = useCallback((fn) => {
     snapFnRef.current = fn;
   }, []);
-
-  const wishTextRef = useRef(wishText);
-  useEffect(() => {
-    wishTextRef.current = wishText;
-  }, [wishText]);
 
   const [openedLetters, setOpenedLetters] = useState(() => {
     try {
@@ -141,6 +146,7 @@ export function App() {
 
   const isUniverseUnlocked = countdown.isBirthdayReached || previewUnlocked;
   const isWishMode = hasEntered && isUniverseUnlocked && route === '/celebrate';
+  const isDuetActive = isWishMode && !candlesLit && Boolean(BIRTHDAY_CONFIG.birthdayDuet);
   const showBouquet = !candlesLit && isCakeSliced;
   const isBackdropDimmed =
     hasEntered &&
@@ -148,9 +154,11 @@ export function App() {
     ((route === '/memories' && storyIndex < 0) || route === '/vault');
 
   const handleBlowComplete = useCallback(() => {
+    if (document.activeElement?.id === 'birthday-wish-input') document.activeElement.blur();
     setCandlesLit(false);
     setFireworksNonce((n) => n + 1);
-    const cleanWish = wishTextRef.current.trim() || '(Silent wish)';
+    const cleanWish = wishText.trim();
+    if (!shareWish || !cleanWish) return;
     notifySender({
       webhookUrl: BIRTHDAY_CONFIG.notificationWebhookUrl,
       event: 'birthday_wish_made',
@@ -171,8 +179,8 @@ export function App() {
           setClaims((prev) => [res.claim, ...prev.filter((c) => c.id !== res.claim.id)]);
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => showToast('Your wish could not be saved for Papad.'));
+  }, [shareWish, showToast, wishText]);
 
   const {
     isListening,
@@ -192,6 +200,7 @@ export function App() {
 
   const {
     isMuted,
+    toggleMute,
     pauseSong,
     playSparkleChime,
     playUnboxChime,
@@ -203,6 +212,7 @@ export function App() {
     hasEntered: hasEntered && isUniverseUnlocked,
     isWishMode,
     isMicListening: isListening,
+    isDuetActive,
   });
 
   useEffect(() => {
@@ -276,6 +286,7 @@ export function App() {
 
   // Reset mic/tour state cleanly when switching routes
   const handleNavigate = (targetRoute) => {
+    if (route === targetRoute && (route !== '/memories' || storyIndex < 0)) return;
     if (route === '/celebrate' && targetRoute !== '/celebrate') {
       stopMic();
     }
@@ -286,8 +297,10 @@ export function App() {
       setIsStoryAutoPlaying(false);
       setCandlesLit(true);
       setIsCakeSliced(false);
+      setShareWish(false);
       resetBlow();
-    } else if (targetRoute !== '/memories') {
+    }
+    if (targetRoute !== '/memories' || route === targetRoute) {
       setStoryIndex(-1);
       setIsStoryAutoPlaying(false);
     }
@@ -309,7 +322,8 @@ export function App() {
 
   const handleSnapSky = () => {
     if (!snapFnRef.current) return;
-    const dataUrl = snapFnRef.current();
+    const { dataUrl, scrapbookSky } = snapFnRef.current();
+    if (scrapbookSky) setScrapbookDraft((draft) => ({ ...draft, sky: scrapbookSky }));
     downloadSkySnapshot({
       dataUrl,
       herName: BIRTHDAY_CONFIG.herName,
@@ -317,7 +331,16 @@ export function App() {
       zodiacSign: BIRTHDAY_CONFIG.zodiac?.sign,
     });
     playSparkleChime();
-    showToast('Captured this cosmic sky photo!');
+    showToast(scrapbookSky ? 'Sky photo added to your scrapbook.' : 'Captured this cosmic sky photo!');
+  };
+
+  const handleToggleScrapbookMemory = (id) => {
+    setScrapbookDraft((draft) => ({
+      ...draft,
+      memoryIds: draft.memoryIds.includes(id)
+        ? draft.memoryIds.filter((memoryId) => memoryId !== id)
+        : [...draft.memoryIds, id],
+    }));
   };
 
   const pickRandomDateIdea = useCallback(
@@ -529,20 +552,18 @@ export function App() {
     setShowAvatarVoiceNote(false);
     setAvatarSpeech('');
     setStoryIndex(0);
-    setIsStoryAutoPlaying(true);
+    setIsStoryAutoPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     playSparkleChime();
   };
 
   const handleToggleGift = useCallback(() => {
-    setIsGiftOpen((open) => {
-      const next = !open;
-      if (next) playUnboxChime();
-      showToast(
-        next ? 'Gift opened! Tap any card below.' : 'Gift box closed gently.'
-      );
-      return next;
-    });
-  }, [playUnboxChime, showToast]);
+    if (!hasEntered || !isUniverseUnlocked || route !== '/') return;
+    if (!isGiftOpen) {
+      playUnboxChime();
+      setHasOpenedGift(true);
+    }
+    setIsGiftOpen(!isGiftOpen);
+  }, [hasEntered, isGiftOpen, isUniverseUnlocked, playUnboxChime, route]);
 
   const handleStepStoryTour = (delta) => {
     if (MEMORIES.length === 0) return;
@@ -551,16 +572,16 @@ export function App() {
 
   const navTabs = useMemo(
     () => [
-      { id: '/', label: 'Universe', icon: Sparkles },
-      { id: '/memories', label: 'Our Story', icon: BookOpen },
-      { id: '/celebrate', label: 'Make a Wish', icon: Flame },
+      { id: '/', label: 'Home', icon: Home },
+      { id: '/memories', label: 'Story', icon: BookOpen },
+      { id: '/celebrate', label: 'Wish', icon: Flame },
       { id: '/vault', label: 'Vault', icon: LockKeyhole },
     ],
     []
   );
 
-  return (
-    <div className="app-shell">
+  const screen = (
+    <div className="app-shell" ref={shellRef}>
       <Suspense fallback={null}>
         <UniverseCanvas
           config={BIRTHDAY_CONFIG}
@@ -573,7 +594,7 @@ export function App() {
           storyIndex={hasEntered && isUniverseUnlocked && !isWishMode ? storyIndex : -1}
           blowLevel={blowLevel}
           fireworksNonce={fireworksNonce}
-          wishText={wishText}
+          wishText={shareWish ? wishText : ''}
           onSelectMemory={(item) => setDetailSelection({ type: 'memory', item })}
           onSelectCapsule={(item) => setDetailSelection({ type: 'capsule', item })}
           onSelectZodiac={(item) => {
@@ -604,6 +625,7 @@ export function App() {
           togetherDuration={togetherDuration}
           activeTrack={activeTrack}
           isMuted={isMuted}
+          onToggleMute={toggleMute}
           canSnap={isUniverseUnlocked && (route === '/' || route === '/celebrate')}
           onCycleTrack={handleCycleTrack}
           onSnapSky={handleSnapSky}
@@ -618,7 +640,7 @@ export function App() {
           onEnter={handleEnterUniverse}
         />
       ) : (
-        <main className={`hud-layer ${isBackdropDimmed ? 'hud-layer--scroll' : ''}`}>
+        <main className={`hud-layer ${isBackdropDimmed ? 'hud-layer--scroll' : ''} ${isWishMode ? 'hud-layer--wish' : ''}`}>
           {!isUniverseUnlocked ? (
             <section className="teaser-card" aria-label="Birthday countdown teaser">
               <Sparkles size={22} className="teaser-icon" aria-hidden="true" />
@@ -658,6 +680,8 @@ export function App() {
                 <WishOverlay
                   wishText={wishText}
                   onWishTextChange={setWishText}
+                  shareWish={shareWish}
+                  onShareWishChange={setShareWish}
                   candlesLit={candlesLit}
                   isCakeSliced={isCakeSliced}
                   isListening={isListening}
@@ -670,9 +694,12 @@ export function App() {
                   onManualHoldEnd={() => setManualHolding(false)}
                   onSliceCake={handleSliceCake}
                   onSaveKeepsake={handleSaveKeepsake}
+                  duet={BIRTHDAY_CONFIG.birthdayDuet}
+                  senderName={SENDER_SHORT_NAME}
                   onRelight={() => {
                     setCandlesLit(true);
                     setIsCakeSliced(false);
+                    setShareWish(false);
                     resetBlow();
                   }}
                   onClose={() => handleNavigate('/')}
@@ -700,6 +727,8 @@ export function App() {
                       setStoryIndex(-1);
                     }}
                     onVoiceNotePlay={pauseSong}
+                    isSavedToScrapbook={scrapbookDraft.memoryIds.includes(MEMORIES[storyIndex]?.id)}
+                    onToggleScrapbookMemory={handleToggleScrapbookMemory}
                   />
                 ) : (
                   <MemoriesPage
@@ -707,6 +736,9 @@ export function App() {
                     places={BIRTHDAY_CONFIG.ourPlaces || []}
                     onOpenMemory={(item) => setDetailSelection({ type: 'memory', item })}
                     onStartGuidedTour={handleStartStoryTour}
+                    scrapbook={scrapbook}
+                    onToggleScrapbookMemory={handleToggleScrapbookMemory}
+                    herName={BIRTHDAY_CONFIG.herName}
                   />
                 )
               )}
@@ -732,6 +764,8 @@ export function App() {
                   onRedeemCoupon={handleRedeemCoupon}
                   claims={claims}
                   onVoiceNotePlay={pauseSong}
+                  futureLetter={BIRTHDAY_CONFIG.futureLetter}
+                  herName={BIRTHDAY_CONFIG.herName}
                 />
               )}
 
@@ -774,40 +808,47 @@ export function App() {
                   />
 
                   <div className="home-stage-pills">
-                    <button
-                      type="button"
-                      className={`glass-btn ${isGiftOpen ? 'glass-btn--gold' : 'glass-btn--subtle'}`}
-                      onClick={handleToggleGift}
-                      aria-expanded={isGiftOpen}
-                      aria-controls="universe-gift-tray"
-                    >
-                      <Gift size={16} aria-hidden="true" />
-                      <span>{isGiftOpen ? 'Close Gift' : 'Open Gift'}</span>
-                    </button>
+                    {hasOpenedGift ? (
+                      <>
+                        {!isGiftOpen && (
+                          <button type="button" className="glass-btn glass-btn--subtle" onClick={handleToggleGift}>
+                            <Gift size={16} aria-hidden="true" />
+                            <span>Gift</span>
+                          </button>
+                        )}
+                        <button type="button" className="glass-btn glass-btn--gold home-primary-action" onClick={() => handleNavigate('/celebrate')}>
+                          <Flame size={17} aria-hidden="true" />
+                          <span>Make a Wish</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="glass-btn glass-btn--gold home-primary-action" onClick={handleToggleGift}>
+                        <Gift size={17} aria-hidden="true" />
+                        <span>Open Gift</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
 
-              {route !== '/celebrate' && storyIndex < 0 && (
-                <nav className="route-nav-dock" aria-label="Birthday pages">
-                  {navTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const active = route === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        className={`route-tab ${active ? 'is-active' : ''}`}
-                        onClick={() => handleNavigate(tab.id)}
-                        aria-current={active ? 'page' : undefined}
-                      >
-                        <Icon size={16} aria-hidden="true" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-              )}
+              <nav className="route-nav-dock" aria-label="Birthday pages">
+                {navTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = route === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={`route-tab ${active ? 'is-active' : ''}`}
+                      onClick={() => handleNavigate(tab.id)}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
             </>
           )}
         </main>
@@ -834,9 +875,13 @@ export function App() {
         memoryCount={MEMORIES.length}
         onPrevMemory={() => handleStepMemory(-1)}
         onNextMemory={() => handleStepMemory(1)}
+        scrapbookMemoryIds={scrapbookDraft.memoryIds}
+        onToggleScrapbookMemory={handleToggleScrapbookMemory}
       />
     </div>
   );
+
+  return <AudioMutedContext.Provider value={isMuted}>{screen}</AudioMutedContext.Provider>;
 }
 
 export default App;

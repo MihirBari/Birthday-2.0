@@ -182,6 +182,17 @@ export const BIRTHDAY_CONFIG = {
   birthdaySongUrl: '/audio/happy_birthday_vanshika.mp4',
   birthdaySongTitle: 'Happy Birthday, Vanshika',
 
+  // Add a recording in public/audio and set its URL here to use your own voice.
+  birthdayDuet: {
+    voiceNoteUrl: null,
+    message: 'Happy birthday, Vanshika. I love getting to share the little things with you. I hope this year gives us more long drives, more songs to sing together, and more reasons to stay up talking. I love you. Now cut yourself the biggest slice.',
+  },
+
+  futureLetter: {
+    title: 'A Letter From the Two of Us',
+    senderMessage: 'When we open this on your next birthday, I hope we have a new favorite song, another place we call ours, and a story that still makes us laugh every time we tell it.',
+  },
+
   // Optional: custom ambient music loop (.mp3/.m4a) while exploring the cosmos.
   // When null, a gentle synthesized music-box melody plays softly after entering.
   ambientMusicUrl: null,

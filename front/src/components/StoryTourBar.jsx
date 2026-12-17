@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Pause, Play, Sparkles, X } from 'lucide-react';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
+import { ScrapbookSaveButton } from './Scrapbook';
 
 /**
  * Floating glass card shown during Guided Story Tour mode as the 3D camera
@@ -15,6 +16,8 @@ export function StoryTourBar({
   onNext,
   onClose,
   onVoiceNotePlay,
+  isSavedToScrapbook,
+  onToggleScrapbookMemory,
 }) {
   if (!memory) return null;
 
@@ -55,6 +58,8 @@ export function StoryTourBar({
           <p>{memory.caption}</p>
         </div>
       </div>
+
+      <ScrapbookSaveButton memory={memory} saved={isSavedToScrapbook} onToggle={onToggleScrapbookMemory} />
 
       {memory.voiceNoteUrl && (
         <VoiceNotePlayer
